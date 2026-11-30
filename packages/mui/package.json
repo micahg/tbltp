@@ -84,7 +84,8 @@
     "jest": "^30.5.2",
     "jest-environment-jsdom": "^30.5.2",
     "prettier": "^3.3.3",
-    "typescript": "^5.8.2",
+    "typescript-7": "npm:typescript@^7.0.2",
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
     "typescript-eslint": "^8.56.1",
     "vite": "^8.4.0"
   }

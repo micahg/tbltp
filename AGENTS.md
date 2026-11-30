@@ -177,3 +177,8 @@ git worktree remove --force /tmp/opencode/tbltp-agent
   the package directory and use the worktree link trick when isolating.
 - Localstack state is in-memory on the free plan: recreate the bucket and
   re-run the CORS command after recreating the container.
+- TypeScript is installed twice. `typescript-7` is TypeScript 7 and runs
+  `npm run typecheck`. `typescript` is aliased to `@typescript/typescript6`
+  because ESLint, ts-loader and ts-jest need the compiler API that 7.0 does
+  not ship; those still use 6.x, and so does a bare `tsc`. Don't name the
+  alias `@typescript/native`: typescript-eslint claims it for 7.1.
