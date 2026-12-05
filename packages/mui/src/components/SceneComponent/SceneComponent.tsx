@@ -7,10 +7,10 @@ import {
   TextField,
   Tooltip,
 } from "@mui/material";
-import { createRef, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { GameMasterAction } from "../GameMasterActionComponent/GameMasterActionComponent";
-import { LoadProgress, loadImage } from "../../utils/content";
+import { LoadProgress } from "../../utils/content";
 import ErrorAlertComponent from "../ErrorAlertComponent/ErrorAlertComponent.lazy";
 import { Scene } from "@micahg/tbltp-common";
 import { saveSceneFlow } from "../../thunks/createSceneFlow";
@@ -32,7 +32,7 @@ import {
   setError,
   setEditingSceneId,
 } from "../../slices/editorUiSlice";
-import { usePresignedUrlRefresher } from "../../utils/presignedUrl";
+import { useRefreshableImageUrl } from "../../utils/presignedUrl";
 import { skipToken } from "@reduxjs/toolkit/query";
 
 // TODO move to a shared file
@@ -45,38 +45,117 @@ interface SceneComponentProps {
   editScene?: () => void; // callback to trigger content editor
 }
 
-// TODO use destructuring
+/**
+ * State for one image layer. The image shown is either the stored asset (via
+ * its presigned download url) or a locally picked file (via an object url);
+ * the browser loads and decodes it, and `onLoad` reports its dimensions for
+ * the aspect ratio check.
+ */
+function useLayerImage(assetId?: string) {
+  const { data: asset, isError: assetError } = useGetAssetByIdQuery(
+    assetId ?? skipToken,
+  );
+  const {
+    src,
+    setSrc,
+    onError: refreshUrl,
+  } = useRefreshableImageUrl(asset?.location);
+  const [file, setFile] = useState<File | undefined>(); // upload data
+  const [size, setSize] = useState<number[]>([]); // img width, height
+  const [settled, setSettled] = useState(false);
+  const [updated, setUpdated] = useState(false);
+
+  // the stored image, unless a locally picked one supersedes it
+  useEffect(() => {
+    if (!file) setSrc(asset?.url);
+  }, [asset?.url, file, setSrc]);
+
+  useEffect(() => {
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    setSrc(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file, setSrc]);
+
+  return {
+    file,
+    size,
+    updated,
+    src,
+    // true while a stored image is still being fetched
+    pending: !!assetId && !file && !settled && !assetError,
+    pick: (f: File) => {
+      setFile(f);
+      setUpdated(true);
+    },
+    clearUpdated: () => setUpdated(false),
+    onLoad: (event: React.SyntheticEvent<HTMLImageElement>) => {
+      const { naturalWidth, naturalHeight } = event.currentTarget;
+      setSize([naturalWidth, naturalHeight]);
+      setSettled(true);
+    },
+    // stay pending while an expired url is being refreshed
+    onError: () => {
+      if (!refreshUrl()) setSettled(true);
+    },
+  };
+}
+
+type LayerImage = ReturnType<typeof useLayerImage>;
+
+const LayerPanel = ({
+  layer,
+  alt,
+  progress,
+  onSelect,
+}: {
+  layer: LayerImage;
+  alt: string;
+  progress: number;
+  onSelect: () => void;
+}) => (
+  <Box
+    onClick={onSelect}
+    sx={{
+      display: "flex",
+      flexDirection: "column",
+      justifyContent: "center",
+      boxShadow: 4,
+      borderRadius: 2,
+      padding: 1,
+      minHeight: "25vh",
+      width: "25vw",
+    }}
+  >
+    {layer.src && (
+      <img
+        src={layer.src}
+        alt={alt}
+        className={styles.image}
+        style={{ opacity: layer.pending ? 0.5 : 1 }}
+        onLoad={layer.onLoad}
+        onError={layer.onError}
+      />
+    )}
+    {progress > 0 && progress < 100 && (
+      <LinearProgress variant="determinate" value={progress} />
+    )}
+  </Box>
+);
+
 const SceneComponent = ({ populateToolbar, scene }: SceneComponentProps) => {
   const dispatch = useDispatch();
 
-  const playerCanvasRef = createRef<HTMLCanvasElement>();
-  const detailCanvasRef = createRef<HTMLCanvasElement>();
-
-  /**
-   * Regarding *Url, *File and *WH below, I do not love storing basically the
-   * same thing three times, but there doesn't seem to be one object that holds
-   * this well at the same time. Why do we need each? URL is so we pickup the
-   * changed image when the display repaints. File is for when we upload when
-   * the user submits, WH is so we can show an error if the sizes don't match.
-   */
-  const [playerFile, setPlayerFile] = useState<File | undefined>(); // upload data
-  const [detailFile, setDetailFile] = useState<File | undefined>(); // upload data
-  const [playerWH, setPlayerWH] = useState<number[]>([]); // img width, height
-  const [detailWH, setDetailWH] = useState<number[]>([]); // img width, height
-  const [playerUpdated, setPlayerUpdated] = useState<boolean>(false);
-  const [detailUpdated, setDetailUpdated] = useState<boolean>(false);
+  const player = useLayerImage(scene?.playerId);
+  const detail = useLayerImage(scene?.detailId);
   const [resolutionMismatch, setResolutionMismatch] = useState<boolean>(false);
   const [name, setName] = useState<string>();
   const [creating, setCreating] = useState<boolean>(false);
-  const [loadingPlayer, setLoadingPlayer] = useState<boolean>(false);
-  const [loadingDetail, setLoadingDetail] = useState<boolean>(false);
-  const [playerImageSettled, setPlayerImageSettled] = useState<boolean>(false);
-  const [detailImageSettled, setDetailImageSettled] = useState<boolean>(false);
   const [nameError, setNameError] = useState<string>();
+  // upload progress
   const [playerProgress, setPlayerProgress] = useState<number>(0);
   const [detailProgress, setDetailProgress] = useState<number>(0);
   const error = useSelector(selectEditorUiError);
-  const refreshDownloadUrl = usePresignedUrlRefresher();
   const [createScene] = useCreateSceneMutation();
   const [updateAsset] = useUpdateAssetMutation();
   const [updateAssetData] = useUpdateAssetDataMutation();
@@ -84,23 +163,15 @@ const SceneComponent = ({ populateToolbar, scene }: SceneComponentProps) => {
   const [updateSceneViewport] = useUpdateSceneViewportMutation();
   const [deleteScene] = useDeleteSceneMutation();
   const [deleteAsset] = useDeleteAssetMutation();
-  const { data: playerAsset, isError: playerAssetError } = useGetAssetByIdQuery(
-    scene?.playerId ?? skipToken,
-  );
-  const { data: detailAsset, isError: detailAssetError } = useGetAssetByIdQuery(
-    scene?.detailId ?? skipToken,
-  );
-  const hasUpdates = playerUpdated || detailUpdated;
+  const hasUpdates = player.updated || detail.updated;
   // image selection stays locked until every stored image the scene has has
   // been downloaded, so picks are always compared against known dimensions
-  const imagesPending =
-    (!!scene?.playerId && !playerImageSettled) ||
-    (!!scene?.detailId && !detailImageSettled);
+  const imagesPending = player.pending || detail.pending;
 
   const disabledCreate =
     creating || // currently already creating or updating
     (!name && !scene) || // neither name nor scene (existing scene would have name)
-    (!scene && !playerFile) || // new scene requires a player layer
+    (!scene && !player.file) || // new scene requires a player layer
     !!nameError || // don't create with name error
     (!!scene && !hasUpdates) || // only require image changes when editing
     error !== undefined ||
@@ -125,42 +196,28 @@ const SceneComponent = ({ populateToolbar, scene }: SceneComponentProps) => {
   const detailProgressHandler = (event: LoadProgress) =>
     setDetailProgress(event.progress ? event.progress * 100 : 0);
 
-  const selectFile = (layer: string) => {
+  const selectFile = (layer: LayerImage) => {
     if (imagesPending) return; // locked while stored images are downloading
-    const dCanvas = detailCanvasRef?.current;
-    const pCanvas = playerCanvasRef?.current;
-    if (!dCanvas) return;
-    if (!pCanvas) return;
     const input = document.createElement("input");
     input.type = "file";
+    input.accept = "image/*";
     input.multiple = false;
     input.onchange = () => {
-      if (!input.files) return;
-      const file = input.files[0];
-      if (layer === "detail") {
-        createImageBitmap(file).then((i) => {
-          renderImage(i, dCanvas);
-          setDetailWH([i.width, i.height]);
-        });
-        setDetailFile(file);
-        setDetailUpdated(true);
-      } else if (layer === "player") {
-        createImageBitmap(file).then((i) => {
-          setPlayerWH([i.width, i.height]);
-          renderImage(i, pCanvas);
-        });
-        setPlayerFile(file);
-        setPlayerUpdated(true);
-      } else console.error("Invalid layer");
+      if (input.files?.[0]) layer.pick(input.files[0]);
     };
     input.click();
   };
 
   const updateScene = async () => {
     setCreating(true);
-    const rect = { x: 0, y: 0, width: playerWH[0], height: playerWH[1] };
+    const rect = {
+      x: 0,
+      y: 0,
+      width: player.size[0],
+      height: player.size[1],
+    };
     const vpData = { backgroundSize: rect, viewport: rect };
-    if (!scene && (!name || !playerFile)) {
+    if (!scene && (!name || !player.file)) {
       setCreating(false);
       return; // TODO ERROR
     }
@@ -169,11 +226,19 @@ const SceneComponent = ({ populateToolbar, scene }: SceneComponentProps) => {
       {
         scene,
         description: name,
-        player: scene ? (playerUpdated ? playerFile : undefined) : playerFile,
-        detail: scene ? (detailUpdated ? detailFile : undefined) : detailFile,
+        player: scene
+          ? player.updated
+            ? player.file
+            : undefined
+          : player.file,
+        detail: scene
+          ? detail.updated
+            ? detail.file
+            : undefined
+          : detail.file,
         // set on create and whenever the player image changes, since the
         // viewport is derived from the player image dimensions
-        viewport: scene ? (playerUpdated ? vpData : undefined) : vpData,
+        viewport: scene ? (player.updated ? vpData : undefined) : vpData,
         playerProgress: playerProgressHandler,
         detailProgress: detailProgressHandler,
       },
@@ -195,8 +260,8 @@ const SceneComponent = ({ populateToolbar, scene }: SceneComponentProps) => {
       },
     )
       .then(() => {
-        setPlayerUpdated(false);
-        setDetailUpdated(false);
+        player.clearUpdated();
+        detail.clearUpdated();
         setCreating(false);
       })
       .catch(() => {
@@ -224,97 +289,6 @@ const SceneComponent = ({ populateToolbar, scene }: SceneComponentProps) => {
     }
   }, [dispatch, error]);
 
-  function renderImage(i: ImageBitmap, canvas: HTMLCanvasElement) {
-    const w = canvas.width;
-    const h = (i.height * w) / i.width;
-    canvas.width = w;
-    canvas.height = h;
-    canvas.getContext("2d")?.drawImage(i, 0, 0, w, h);
-  }
-  /**
-   * If the scene comes with image assets already (it should have a player
-   * visible image) then set the URL so that the <Box> image can pick it up.
-   * Don't bother fetching the files more than once though - they don't change
-   * and doing so causes rendering issues and wastes bandwidth (if there was a
-   * change, its because we'd have just uploaded, we don't need to download it)
-   */
-  useEffect(() => {
-    const canvas = playerCanvasRef?.current;
-    if (!scene?.playerId || !canvas) return;
-    // a locally picked image supersedes the stored one
-    if (playerFile) {
-      setPlayerImageSettled(true);
-      return;
-    }
-    if (loadingPlayer) return;
-    // don't latch until the asset query resolves, else a slow query would
-    // leave the image permanently unloaded
-    if (!playerAsset && !playerAssetError) return;
-    setLoadingPlayer(true);
-    const playerLocation = playerAsset?.location;
-    const playerUrl = playerAsset?.url;
-    if (!playerLocation || !playerUrl) {
-      setPlayerImageSettled(true);
-      return;
-    }
-    loadImage(playerUrl, playerProgressHandler, () =>
-      refreshDownloadUrl(playerLocation),
-    )
-      .then((img) => {
-        renderImage(img, canvas);
-        // seed dimensions for the aspect ratio check
-        setPlayerWH([img.width, img.height]);
-      })
-      .catch((err) => console.error(`Unable to load player image: ${err}`))
-      .finally(() => setPlayerImageSettled(true));
-  }, [
-    loadingPlayer,
-    playerCanvasRef,
-    scene,
-    playerAsset,
-    playerAssetError,
-    playerFile,
-    refreshDownloadUrl,
-  ]);
-  useEffect(() => {
-    const canvas = detailCanvasRef?.current;
-    if (!scene?.detailId || !canvas) return;
-    // a locally picked image supersedes the stored one
-    if (detailFile) {
-      setDetailImageSettled(true);
-      return;
-    }
-    if (loadingDetail) return;
-    // don't latch until the asset query resolves, else a slow query would
-    // leave the image permanently unloaded
-    if (!detailAsset && !detailAssetError) return;
-    setLoadingDetail(true);
-    const detailLocation = detailAsset?.location;
-    const detailUrl = detailAsset?.url;
-    if (!detailLocation || !detailUrl) {
-      setDetailImageSettled(true);
-      return;
-    }
-    loadImage(detailUrl, detailProgressHandler, () =>
-      refreshDownloadUrl(detailLocation),
-    )
-      .then((img) => {
-        renderImage(img, canvas);
-        // seed dimensions for the aspect ratio check
-        setDetailWH([img.width, img.height]);
-      })
-      .catch((err) => console.error(`Unable to load detail image: ${err}`))
-      .finally(() => setDetailImageSettled(true));
-  }, [
-    detailCanvasRef,
-    scene,
-    loadingDetail,
-    detailAsset,
-    detailAssetError,
-    detailFile,
-    refreshDownloadUrl,
-  ]);
-
   /**
    * The player and detail images must share an aspect ratio. Recompute the
    * mismatch whenever either set of dimensions changes (newly selected file
@@ -322,18 +296,18 @@ const SceneComponent = ({ populateToolbar, scene }: SceneComponentProps) => {
    * image this session - never block edits on pre-existing stored images.
    */
   useEffect(() => {
-    if (!playerUpdated && !detailUpdated) {
+    if (!player.updated && !detail.updated) {
       setResolutionMismatch(false);
       return;
     }
-    const playerRatio = Math.round((100 * playerWH[0]) / playerWH[1]);
-    const detailRatio = Math.round((100 * detailWH[0]) / detailWH[1]);
+    const playerRatio = Math.round((100 * player.size[0]) / player.size[1]);
+    const detailRatio = Math.round((100 * detail.size[0]) / detail.size[1]);
     setResolutionMismatch(
       !Number.isNaN(playerRatio) &&
         !Number.isNaN(detailRatio) &&
         playerRatio !== detailRatio,
     );
-  }, [playerWH, detailWH, playerUpdated, detailUpdated]);
+  }, [player.size, detail.size, player.updated, detail.updated]);
 
   return (
     <Box
@@ -371,50 +345,18 @@ const SceneComponent = ({ populateToolbar, scene }: SceneComponentProps) => {
           gap: "1em",
         }}
       >
-        <Box
-          sx={{
-            display: "flex",
-            flexDirection: "column",
-            justifyContent: "center",
-            boxShadow: 4,
-            borderRadius: 2,
-            padding: 1,
-            minHeight: "25vh",
-            width: "25vw",
-          }}
-        >
-          <canvas
-            onClick={() => selectFile("player")}
-            ref={playerCanvasRef}
-            className={styles.canvas}
-            style={{ opacity: imagesPending ? 0.5 : 1 }}
-          />
-          {playerProgress > 0 && playerProgress < 100 && (
-            <LinearProgress variant="determinate" value={playerProgress} />
-          )}
-        </Box>
-        <Box
-          sx={{
-            display: "flex",
-            flexDirection: "column",
-            justifyContent: "center",
-            boxShadow: 4,
-            borderRadius: 2,
-            padding: 1,
-            minHeight: "25vh",
-            width: "25vw",
-          }}
-        >
-          <canvas
-            onClick={() => selectFile("detail")}
-            ref={detailCanvasRef}
-            className={styles.canvas}
-            style={{ opacity: imagesPending ? 0.5 : 1 }}
-          />
-          {detailProgress > 0 && detailProgress < 100 && (
-            <LinearProgress variant="determinate" value={detailProgress} />
-          )}
-        </Box>
+        <LayerPanel
+          layer={player}
+          alt="Player background"
+          progress={playerProgress}
+          onSelect={() => selectFile(player)}
+        />
+        <LayerPanel
+          layer={detail}
+          alt="Detailed background"
+          progress={detailProgress}
+          onSelect={() => selectFile(detail)}
+        />
       </Box>
       <Box
         sx={{
@@ -429,7 +371,7 @@ const SceneComponent = ({ populateToolbar, scene }: SceneComponentProps) => {
             <Button
               variant="outlined"
               disabled={imagesPending}
-              onClick={() => selectFile("player")}
+              onClick={() => selectFile(player)}
             >
               Player Background
             </Button>
@@ -440,7 +382,7 @@ const SceneComponent = ({ populateToolbar, scene }: SceneComponentProps) => {
             <Button
               variant="outlined"
               disabled={imagesPending}
-              onClick={() => selectFile("detail")}
+              onClick={() => selectFile(detail)}
             >
               Detailed Background
             </Button>

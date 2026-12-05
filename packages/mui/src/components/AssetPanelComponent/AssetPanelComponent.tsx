@@ -7,14 +7,7 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
-import {
-  ChangeEvent,
-  memo,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { ChangeEvent, memo, useCallback, useEffect, useState } from "react";
 import { useDispatch } from "react-redux";
 import styles from "./AssetPanelComponent.module.css";
 import ImageSearchIcon from "@mui/icons-material/ImageSearch";
@@ -30,7 +23,7 @@ import {
   useUpdateAssetDataMutation,
   useUpdateAssetMutation,
 } from "../../api/asset";
-import { usePresignedUrlRefresher } from "../../utils/presignedUrl";
+import { useRefreshableImageUrl } from "../../utils/presignedUrl";
 import { setError } from "../../slices/editorUiSlice";
 import {
   errorMessageForDeleteError,
@@ -54,7 +47,6 @@ const AssetPanelComponent = ({
   const [updateAssetDataMutation] = useUpdateAssetDataMutation();
   const [deleteAssetMutation] = useDeleteAssetMutation();
   const [getAssetUsage, usageResult] = useLazyGetAssetUsageQuery();
-  const refreshDownloadUrl = usePresignedUrlRefresher();
   const dispatch = useDispatch();
 
   const [progress, setProgress] = useState(0);
@@ -63,17 +55,18 @@ const AssetPanelComponent = ({
   const [expand, setExpand] = useState(false);
   const [deleteWarning, setDeleteWarning] = useState<boolean>(false);
   const [showUsage, setShowUsage] = useState(false);
-  const [imgUrl, setImgUrl] = useState<string | null>(null);
-  // only one url refresh attempt per asset -- otherwise a permanently
-  // missing object would loop between error and refresh
-  const refreshedFor = useRef<string | null>(null);
+  const {
+    src: imgUrl,
+    setSrc: setImgUrl,
+    onError: handleImageError,
+  } = useRefreshableImageUrl(asset.location);
   const saveDisabled = name === asset.name && !file;
   const deleteDisabled = !asset._id || used === true;
 
   useEffect(() => {
     // the server serializes a fresh presigned url with every fetch
-    setImgUrl(asset.url ?? null);
-  }, [asset.url]);
+    setImgUrl(asset.url);
+  }, [asset.url, setImgUrl]);
 
   const selectFile = () => {
     const input = document.createElement("input");
@@ -95,23 +88,6 @@ const AssetPanelComponent = ({
     };
     input.click();
   };
-
-  /**
-   * Presigned download urls expire. When a server-issued url fails (403),
-   * ask for a fresh one and retry once; a local preview (data url) has
-   * nothing to refresh.
-   */
-  const handleImageError = useCallback(() => {
-    if (!asset.location) return;
-    if (!imgUrl || imgUrl.startsWith("data:")) return;
-    if (refreshedFor.current === asset.location) return;
-    refreshedFor.current = asset.location;
-    refreshDownloadUrl(asset.location)
-      .then((url) => setImgUrl(url))
-      .catch((err) =>
-        console.error(`Unable to refresh asset url: ${JSON.stringify(err)}`),
-      );
-  }, [asset.location, imgUrl, refreshDownloadUrl]);
 
   const toggleExpand = useCallback(() => {
     setExpand(!expand);

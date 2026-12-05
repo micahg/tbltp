@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useRef, useState } from "react";
 import { usePresignAssetUrlsMutation } from "../api/asset";
 
 /**
@@ -24,4 +24,43 @@ export function usePresignedUrlRefresher() {
     },
     [presignAssetUrls],
   );
+}
+
+/** Local previews carry their own bytes; there is nothing to re-sign. */
+const isLocalUrl = (url?: string) =>
+  !!url && (url.startsWith("data:") || url.startsWith("blob:"));
+
+/**
+ * State for an `<img>` src that may be a presigned download url.
+ *
+ * Wire `onError` to the image. When a server-issued url fails (it expired),
+ * a fresh url is minted for `location` and swapped into `src`. This happens
+ * at most once per location -- otherwise a permanently missing object would
+ * loop between error and refresh.
+ *
+ * Callers own what `src` is: set it to the stored asset url when that
+ * changes, or to a local preview (`data:`/`blob:`) when the user picks a
+ * file. Local previews and urls without a `location` are never refreshed.
+ *
+ * `onError` returns true when a refresh was started, so callers can tell a
+ * pending retry from a final failure.
+ */
+export function useRefreshableImageUrl(location?: string, initial?: string) {
+  const refreshDownloadUrl = usePresignedUrlRefresher();
+  const [src, setSrc] = useState<string | undefined>(initial);
+  const refreshedFor = useRef<string | undefined>(undefined);
+
+  const onError = useCallback(() => {
+    if (!location || !src || isLocalUrl(src)) return false;
+    if (refreshedFor.current === location) return false;
+    refreshedFor.current = location;
+    refreshDownloadUrl(location)
+      .then(setSrc)
+      .catch((err) =>
+        console.error(`Unable to refresh asset url: ${JSON.stringify(err)}`),
+      );
+    return true;
+  }, [location, src, refreshDownloadUrl]);
+
+  return { src, setSrc, onError };
 }

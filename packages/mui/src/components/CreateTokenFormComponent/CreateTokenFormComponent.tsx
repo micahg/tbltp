@@ -13,7 +13,7 @@ import {
 import { Controller, useForm } from "react-hook-form";
 import { useDispatch } from "react-redux";
 import { Asset, Token } from "@micahg/tbltp-common";
-import { memo, useEffect, useRef, useState } from "react";
+import { memo, useEffect, useState } from "react";
 import { NAME_REGEX } from "../SceneComponent/SceneComponent";
 import SaveIcon from "@mui/icons-material/Save";
 import DeleteIcon from "@mui/icons-material/Delete";
@@ -30,7 +30,7 @@ import {
   useUpdateTokenMutation,
 } from "../../api/token";
 import { createAssetAndTokenFlow } from "../../thunks/createAssetAndTokenFlow";
-import { usePresignedUrlRefresher } from "../../utils/presignedUrl";
+import { useRefreshableImageUrl } from "../../utils/presignedUrl";
 import { setError } from "../../slices/editorUiSlice";
 
 interface CreateTokenFormComponentProps {
@@ -75,13 +75,18 @@ const CreateTokenFormComponent = ({
   const [deleteAsset] = useDeleteAssetMutation();
   const [updateToken] = useUpdateTokenMutation();
   const [deleteTokenMutation] = useDeleteTokenMutation();
-  const refreshDownloadUrl = usePresignedUrlRefresher();
+
+  const {
+    src: imgUrl,
+    setSrc: setImgUrl,
+    onError: handleImageError,
+  } = useRefreshableImageUrl(
+    assets.find((asset) => asset._id === assetField)?.location,
+    `/x.webp`,
+  );
 
   const [file, setFile] = useState<File | undefined>(undefined);
-  const [imgUrl, setImgUrl] = useState<string>(`/x.webp`);
   const [deleteWarning, setDeleteWarning] = useState<boolean>(false);
-  // only one url refresh attempt per asset (see handleImageError)
-  const refreshedFor = useRef<string | null>(null);
 
   const deleteToken = async () => {
     setDeleteWarning(false);
@@ -195,7 +200,8 @@ const CreateTokenFormComponent = ({
     if (assetField === "new") {
       selectFile();
     }
-  }, [assetField]);
+    // only open the dialog when the selection changes, not when selectFile does
+  }, [assetField]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /**
    * Asset changes that do not involve a new asset
@@ -224,26 +230,7 @@ const CreateTokenFormComponent = ({
     }
 
     setImgUrl(asset.url);
-  }, [assetField, assets]);
-
-  /**
-   * Presigned download urls expire. When a server-issued preview url fails
-   * (403), ask for a fresh one and retry once.
-   */
-  const handleImageError = () => {
-    if (!assetField || assetField === "new" || assetField === "none") return;
-    const asset = assets.find((asset) => asset._id === assetField);
-    if (!asset?.location) return;
-    if (refreshedFor.current === asset.location) return;
-    refreshedFor.current = asset.location;
-    refreshDownloadUrl(asset.location)
-      .then((url) => setImgUrl(url))
-      .catch((err) =>
-        console.error(
-          `Unable to refresh token asset url: ${JSON.stringify(err)}`,
-        ),
-      );
-  };
+  }, [assetField, assets, setImgUrl]);
 
   return (
     <form onSubmit={handleSubmit(onSubmit)}>
