@@ -30,7 +30,7 @@ import {
   useUpdateTokenMutation,
 } from "../../api/token";
 import { createAssetAndTokenFlow } from "../../thunks/createAssetAndTokenFlow";
-import { useRefreshableImageUrl } from "../../utils/presignedUrl";
+import PresignedImage from "../PresignedImageComponent/PresignedImageComponent";
 import { setError } from "../../slices/editorUiSlice";
 
 interface CreateTokenFormComponentProps {
@@ -76,15 +76,7 @@ const CreateTokenFormComponent = ({
   const [updateToken] = useUpdateTokenMutation();
   const [deleteTokenMutation] = useDeleteTokenMutation();
 
-  const {
-    src: imgUrl,
-    setSrc: setImgUrl,
-    onError: handleImageError,
-  } = useRefreshableImageUrl(
-    assets.find((asset) => asset._id === assetField)?.location,
-    `/x.webp`,
-  );
-
+  const [imgUrl, setImgUrl] = useState<string>(`/x.webp`);
   const [file, setFile] = useState<File | undefined>(undefined);
   const [deleteWarning, setDeleteWarning] = useState<boolean>(false);
 
@@ -200,8 +192,7 @@ const CreateTokenFormComponent = ({
     if (assetField === "new") {
       selectFile();
     }
-    // only open the dialog when the selection changes, not when selectFile does
-  }, [assetField]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [assetField]);
 
   /**
    * Asset changes that do not involve a new asset
@@ -230,7 +221,7 @@ const CreateTokenFormComponent = ({
     }
 
     setImgUrl(asset.url);
-  }, [assetField, assets, setImgUrl]);
+  }, [assetField, assets]);
 
   return (
     <form onSubmit={handleSubmit(onSubmit)}>
@@ -274,12 +265,11 @@ const CreateTokenFormComponent = ({
             )}
           />
         </FormControl>
-        <Box
-          component="img"
+        <PresignedImage
           src={imgUrl}
+          location={assets.find((asset) => asset._id === assetField)?.location}
           alt="Asset Preview"
-          onError={handleImageError}
-          sx={{ maxHeight: "200px", maxWidth: "200px" }}
+          style={{ maxHeight: "200px", maxWidth: "200px" }}
         />
         <FormControl fullWidth>
           <InputLabel id="asset-label">Asset</InputLabel>

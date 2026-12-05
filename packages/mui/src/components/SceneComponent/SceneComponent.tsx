@@ -32,7 +32,7 @@ import {
   setError,
   setEditingSceneId,
 } from "../../slices/editorUiSlice";
-import { useRefreshableImageUrl } from "../../utils/presignedUrl";
+import PresignedImage from "../PresignedImageComponent/PresignedImageComponent";
 import { skipToken } from "@reduxjs/toolkit/query";
 
 // TODO move to a shared file
@@ -55,33 +55,26 @@ function useLayerImage(assetId?: string) {
   const { data: asset, isError: assetError } = useGetAssetByIdQuery(
     assetId ?? skipToken,
   );
-  const {
-    src,
-    setSrc,
-    onError: refreshUrl,
-  } = useRefreshableImageUrl(asset?.location);
   const [file, setFile] = useState<File | undefined>(); // upload data
+  const [objectUrl, setObjectUrl] = useState<string>();
   const [size, setSize] = useState<number[]>([]); // img width, height
   const [settled, setSettled] = useState(false);
   const [updated, setUpdated] = useState(false);
 
-  // the stored image, unless a locally picked one supersedes it
-  useEffect(() => {
-    if (!file) setSrc(asset?.url);
-  }, [asset?.url, file, setSrc]);
-
   useEffect(() => {
     if (!file) return;
     const url = URL.createObjectURL(file);
-    setSrc(url);
+    setObjectUrl(url);
     return () => URL.revokeObjectURL(url);
-  }, [file, setSrc]);
+  }, [file]);
 
   return {
     file,
     size,
     updated,
-    src,
+    // a locally picked image supersedes the stored one
+    src: file ? objectUrl : asset?.url,
+    location: asset?.location,
     // true while a stored image is still being fetched
     pending: !!assetId && !file && !settled && !assetError,
     pick: (f: File) => {
@@ -94,10 +87,8 @@ function useLayerImage(assetId?: string) {
       setSize([naturalWidth, naturalHeight]);
       setSettled(true);
     },
-    // stay pending while an expired url is being refreshed
-    onError: () => {
-      if (!refreshUrl()) setSettled(true);
-    },
+    // only called for final failures (expired urls are refreshed first)
+    onError: () => setSettled(true),
   };
 }
 
@@ -128,8 +119,9 @@ const LayerPanel = ({
     }}
   >
     {layer.src && (
-      <img
+      <PresignedImage
         src={layer.src}
+        location={layer.location}
         alt={alt}
         className={styles.image}
         style={{ opacity: layer.pending ? 0.5 : 1 }}

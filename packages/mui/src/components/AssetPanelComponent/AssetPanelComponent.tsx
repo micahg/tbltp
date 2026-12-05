@@ -23,7 +23,7 @@ import {
   useUpdateAssetDataMutation,
   useUpdateAssetMutation,
 } from "../../api/asset";
-import { useRefreshableImageUrl } from "../../utils/presignedUrl";
+import PresignedImage from "../PresignedImageComponent/PresignedImageComponent";
 import { setError } from "../../slices/editorUiSlice";
 import {
   errorMessageForDeleteError,
@@ -55,18 +55,16 @@ const AssetPanelComponent = ({
   const [expand, setExpand] = useState(false);
   const [deleteWarning, setDeleteWarning] = useState<boolean>(false);
   const [showUsage, setShowUsage] = useState(false);
-  const {
-    src: imgUrl,
-    setSrc: setImgUrl,
-    onError: handleImageError,
-  } = useRefreshableImageUrl(asset.location);
+  // local preview of a picked file, until the server issues a new url
+  const [preview, setPreview] = useState<string | undefined>();
+  const imgUrl = preview ?? asset.url;
   const saveDisabled = name === asset.name && !file;
   const deleteDisabled = !asset._id || used === true;
 
   useEffect(() => {
     // the server serializes a fresh presigned url with every fetch
-    setImgUrl(asset.url);
-  }, [asset.url, setImgUrl]);
+    setPreview(undefined);
+  }, [asset.url]);
 
   const selectFile = () => {
     const input = document.createElement("input");
@@ -81,7 +79,7 @@ const AssetPanelComponent = ({
         if (!event.target) return;
         const data = event.target.result;
         if (typeof data !== "string") return;
-        setImgUrl(data);
+        setPreview(data);
         setFile(file);
       };
       reader.readAsDataURL(file);
@@ -166,13 +164,13 @@ const AssetPanelComponent = ({
         entity={asset}
       />
       {imgUrl ? (
-        <img
+        <PresignedImage
           src={imgUrl}
+          location={asset.location}
           alt={name}
           className={expand ? styles.asset_wide : styles.asset}
           title={asset.location ? IMMUTABLE_IMAGE_TITLE : undefined}
           onClick={asset.location ? undefined : selectFile}
-          onError={handleImageError}
         />
       ) : (
         <ImageSearchIcon
