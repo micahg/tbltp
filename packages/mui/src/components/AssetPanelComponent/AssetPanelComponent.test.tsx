@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import AssetPanelComponent from "./AssetPanelComponent";
 import { Asset, AssetUsage } from "@micahg/tbltp-common";
@@ -204,5 +204,104 @@ describe("<AssetPanelComponent />", () => {
     expect(inputClick).not.toHaveBeenCalled();
 
     inputClick.mockRestore();
+  });
+
+  describe("presigned url refresh", () => {
+    const stored: Asset = {
+      ...asset,
+      location: "public/u1/assets/a1.png",
+      url: "https://example.test/old.png",
+    };
+
+    function mockPresign() {
+      const presign = jest.fn(() => ({
+        unwrap: () =>
+          Promise.resolve({
+            urls: { [stored.location!]: "https://example.test/fresh.png" },
+          }),
+      }));
+      mockedUsePresignAssetUrlsMutation.mockReturnValue([presign]);
+      return presign;
+    }
+
+    test("it should swap in a fresh url when the image fails", async () => {
+      const presign = mockPresign();
+      render(<AssetPanelComponent asset={stored} readonly={false} />);
+
+      fireEvent.error(await screen.findByAltText("test asset"));
+
+      await waitFor(() =>
+        expect(screen.getByAltText("test asset")).toHaveAttribute(
+          "src",
+          "https://example.test/fresh.png",
+        ),
+      );
+      expect(presign).toHaveBeenCalledWith([stored.location]);
+    });
+
+    test("it should only refresh once per location", async () => {
+      const presign = mockPresign();
+      render(<AssetPanelComponent asset={stored} readonly={false} />);
+
+      const img = await screen.findByAltText("test asset");
+      fireEvent.error(img);
+      await waitFor(() =>
+        expect(img).toHaveAttribute("src", "https://example.test/fresh.png"),
+      );
+      fireEvent.error(img);
+      fireEvent.error(img);
+
+      expect(presign).toHaveBeenCalledTimes(1);
+    });
+
+    test("it should keep the url when the refresh fails", async () => {
+      const presign = jest.fn(() => ({
+        unwrap: () => Promise.reject(new Error("nope")),
+      }));
+      mockedUsePresignAssetUrlsMutation.mockReturnValue([presign]);
+      const spy = jest.spyOn(console, "error").mockImplementation(() => {});
+      render(<AssetPanelComponent asset={stored} readonly={false} />);
+
+      const img = await screen.findByAltText("test asset");
+      fireEvent.error(img);
+
+      await waitFor(() => expect(spy).toHaveBeenCalled());
+      expect(img).toHaveAttribute("src", "https://example.test/old.png");
+      spy.mockRestore();
+    });
+
+    test("it should not refresh an asset without a location", async () => {
+      const presign = mockPresign();
+      render(
+        <AssetPanelComponent
+          asset={{ ...asset, url: "https://example.test/x.png" }}
+          readonly={false}
+        />,
+      );
+
+      fireEvent.error(await screen.findByAltText("test asset"));
+
+      expect(presign).not.toHaveBeenCalled();
+    });
+
+    test("it should follow a new server url for the same asset", async () => {
+      mockPresign();
+      const { rerender } = render(
+        <AssetPanelComponent asset={stored} readonly={false} />,
+      );
+      await screen.findByAltText("test asset");
+
+      rerender(
+        <AssetPanelComponent
+          asset={{ ...stored, url: "https://example.test/newer.png" }}
+          readonly={false}
+        />,
+      );
+
+      expect(screen.getByAltText("test asset")).toHaveAttribute(
+        "src",
+        "https://example.test/newer.png",
+      );
+    });
   });
 });

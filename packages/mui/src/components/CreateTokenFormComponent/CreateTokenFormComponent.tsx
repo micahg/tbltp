@@ -13,7 +13,7 @@ import {
 import { Controller, useForm } from "react-hook-form";
 import { useDispatch } from "react-redux";
 import { Asset, Token } from "@micahg/tbltp-common";
-import { memo, useEffect, useRef, useState } from "react";
+import { memo, useEffect, useState } from "react";
 import { NAME_REGEX } from "../SceneComponent/SceneComponent";
 import SaveIcon from "@mui/icons-material/Save";
 import DeleteIcon from "@mui/icons-material/Delete";
@@ -30,7 +30,7 @@ import {
   useUpdateTokenMutation,
 } from "../../api/token";
 import { createAssetAndTokenFlow } from "../../thunks/createAssetAndTokenFlow";
-import { usePresignedUrlRefresher } from "../../utils/presignedUrl";
+import PresignedImage from "../PresignedImageComponent/PresignedImageComponent";
 import { setError } from "../../slices/editorUiSlice";
 
 interface CreateTokenFormComponentProps {
@@ -75,13 +75,10 @@ const CreateTokenFormComponent = ({
   const [deleteAsset] = useDeleteAssetMutation();
   const [updateToken] = useUpdateTokenMutation();
   const [deleteTokenMutation] = useDeleteTokenMutation();
-  const refreshDownloadUrl = usePresignedUrlRefresher();
 
-  const [file, setFile] = useState<File | undefined>(undefined);
   const [imgUrl, setImgUrl] = useState<string>(`/x.webp`);
+  const [file, setFile] = useState<File | undefined>(undefined);
   const [deleteWarning, setDeleteWarning] = useState<boolean>(false);
-  // only one url refresh attempt per asset (see handleImageError)
-  const refreshedFor = useRef<string | null>(null);
 
   const deleteToken = async () => {
     setDeleteWarning(false);
@@ -226,25 +223,6 @@ const CreateTokenFormComponent = ({
     setImgUrl(asset.url);
   }, [assetField, assets]);
 
-  /**
-   * Presigned download urls expire. When a server-issued preview url fails
-   * (403), ask for a fresh one and retry once.
-   */
-  const handleImageError = () => {
-    if (!assetField || assetField === "new" || assetField === "none") return;
-    const asset = assets.find((asset) => asset._id === assetField);
-    if (!asset?.location) return;
-    if (refreshedFor.current === asset.location) return;
-    refreshedFor.current = asset.location;
-    refreshDownloadUrl(asset.location)
-      .then((url) => setImgUrl(url))
-      .catch((err) =>
-        console.error(
-          `Unable to refresh token asset url: ${JSON.stringify(err)}`,
-        ),
-      );
-  };
-
   return (
     <form onSubmit={handleSubmit(onSubmit)}>
       <Box
@@ -287,12 +265,11 @@ const CreateTokenFormComponent = ({
             )}
           />
         </FormControl>
-        <Box
-          component="img"
+        <PresignedImage
           src={imgUrl}
+          location={assets.find((asset) => asset._id === assetField)?.location}
           alt="Asset Preview"
-          onError={handleImageError}
-          sx={{ maxHeight: "200px", maxWidth: "200px" }}
+          style={{ maxHeight: "200px", maxWidth: "200px" }}
         />
         <FormControl fullWidth>
           <InputLabel id="asset-label">Asset</InputLabel>
