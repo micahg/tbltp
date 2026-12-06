@@ -34,7 +34,7 @@
     "@typescript-eslint/parser": "^8.18.2",
     "cd": "^0.3.3",
     "eslint": "^9.22.0",
-    "eslint-config-prettier": "^9.1.0",
+    "eslint-config-prettier": "^10.1.9",
     "eslint-plugin-prettier": "^5.2.1",
     "jest": "^30.5.2",
     "mongodb": "^6.12.0",
