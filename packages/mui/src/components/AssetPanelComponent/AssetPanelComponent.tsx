@@ -24,6 +24,8 @@ import {
   useUpdateAssetMutation,
 } from "../../api/asset";
 import PresignedImage from "../PresignedImageComponent/PresignedImageComponent";
+import PresignedVideo from "../PresignedVideoComponent/PresignedVideoComponent";
+import { isVideoLocation } from "../../utils/media";
 import { setError } from "../../slices/editorUiSlice";
 import {
   errorMessageForDeleteError,
@@ -163,7 +165,15 @@ const AssetPanelComponent = ({
         handleDelete={deleteAsset}
         entity={asset}
       />
-      {imgUrl ? (
+      {imgUrl && !preview && isVideoLocation(asset.location) ? (
+        <PresignedVideo
+          src={imgUrl}
+          location={asset.location}
+          aria-label={name}
+          className={expand ? styles.asset_wide : styles.asset}
+          title={IMMUTABLE_IMAGE_TITLE}
+        />
+      ) : imgUrl ? (
         <PresignedImage
           src={imgUrl}
           location={asset.location}

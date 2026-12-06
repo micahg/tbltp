@@ -288,6 +288,13 @@ describe("scene", () => {
       expect(badType.statusCode).toBe(400);
     });
 
+    it("Should 400 a video overlay (the overlay is image only)", async () => {
+      const presigned = await request(app)
+        .post("/scene/aaaaaaaaaaaaaaaaaaaaaaaa/overlay/data")
+        .send({ contentType: "video/mp4" });
+      expect(presigned.statusCode).toBe(400);
+    });
+
     it("Should 400 when committing before the upload happened", async () => {
       const scenes = await request(app).get("/scene");
       expect(scenes.statusCode).toBe(200);

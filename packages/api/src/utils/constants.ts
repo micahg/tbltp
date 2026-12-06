@@ -20,8 +20,24 @@ export const SCENE_TOKEN_PATH = "/scene/:id/token";
 export const TOKEN_INSTANCE_PATH = "/tokeninstance/:id";
 
 export const VALID_LAYERS = ["overlay", "detail", "player"];
-export const VALID_CONTENT_TYPES = ["image/png", "image/jpeg", "image/webp"];
-export const CONTENT_TYPE_EXTS = ["png", "jpg", "webp"];
+// NOTE: the two arrays below are index-paired (see getValidExtension)
+export const VALID_CONTENT_TYPES = [
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+  "video/mp4",
+];
+export const CONTENT_TYPE_EXTS = ["png", "jpg", "webp", "mp4"];
+/**
+ * Content types the scene overlay accepts. The overlay is painted by the
+ * editor and composited as an image, so video is never valid there even
+ * though asset data (e.g. a scene background layer) may be video.
+ */
+export const VALID_OVERLAY_CONTENT_TYPES = [
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+];
 export const DEST_FOLDER = "public";
 // presigned uploads target single-use staging keys under this folder --
 // never the final asset keys (which live under DEST_FOLDER)
