@@ -1,4 +1,4 @@
-import { isVideoLocation, isVideoType } from "./media";
+import { isVideoLocation, isVideoType } from "@micahg/tbltp-common";
 
 describe("media", () => {
   test.each([

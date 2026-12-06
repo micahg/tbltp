@@ -15,7 +15,7 @@ import SaveIcon from "@mui/icons-material/Save";
 import DeleteIcon from "@mui/icons-material/Delete";
 import OpenInFullIcon from "@mui/icons-material/OpenInFull";
 import InfoIcon from "@mui/icons-material/Info";
-import { Asset } from "@micahg/tbltp-common";
+import { Asset, isVideoLocation } from "@micahg/tbltp-common";
 import DeleteWarningComponent from "../DeleteWarningComponent/DeleteWarningComponent.lazy";
 import {
   useDeleteAssetMutation,
@@ -25,7 +25,6 @@ import {
 } from "../../api/asset";
 import PresignedImage from "../PresignedImageComponent/PresignedImageComponent";
 import PresignedVideo from "../PresignedVideoComponent/PresignedVideoComponent";
-import { isVideoLocation } from "../../utils/media";
 import { setError } from "../../slices/editorUiSlice";
 import {
   errorMessageForDeleteError,

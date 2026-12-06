@@ -12,7 +12,7 @@ import {
 } from "@mui/material";
 import { Controller, useForm } from "react-hook-form";
 import { useDispatch } from "react-redux";
-import { Asset, Token } from "@micahg/tbltp-common";
+import { Asset, isVideoLocation, Token } from "@micahg/tbltp-common";
 import { memo, useEffect, useState } from "react";
 import { NAME_REGEX } from "../SceneComponent/SceneComponent";
 import SaveIcon from "@mui/icons-material/Save";
@@ -160,6 +160,8 @@ const CreateTokenFormComponent = ({
     const input = document.createElement("input");
     input.type = "file";
     input.multiple = false;
+    // tokens are still images
+    input.accept = "image/*";
     input.onchange = () => {
       if (!input.files || input.files.length === 0) return;
       const file = input.files[0];
@@ -284,11 +286,13 @@ const CreateTokenFormComponent = ({
                 <MenuItem value="none">
                   <em>None</em>
                 </MenuItem>
-                {assets.map((asset: Asset) => (
-                  <MenuItem key={asset._id} value={asset._id}>
-                    {asset.name}
-                  </MenuItem>
-                ))}
+                {assets
+                  .filter((asset: Asset) => !isVideoLocation(asset.location))
+                  .map((asset: Asset) => (
+                    <MenuItem key={asset._id} value={asset._id}>
+                      {asset.name}
+                    </MenuItem>
+                  ))}
               </Select>
             )}
           />

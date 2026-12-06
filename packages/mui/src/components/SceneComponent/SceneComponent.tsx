@@ -12,7 +12,7 @@ import { useDispatch, useSelector } from "react-redux";
 import { GameMasterAction } from "../GameMasterActionComponent/GameMasterActionComponent";
 import { LoadProgress } from "../../utils/content";
 import ErrorAlertComponent from "../ErrorAlertComponent/ErrorAlertComponent.lazy";
-import { Scene } from "@micahg/tbltp-common";
+import { isVideoLocation, isVideoType, Scene } from "@micahg/tbltp-common";
 import { saveSceneFlow } from "../../thunks/createSceneFlow";
 import {
   useAssignSceneLayerAssetMutation,
@@ -34,7 +34,6 @@ import {
 } from "../../slices/editorUiSlice";
 import PresignedImage from "../PresignedImageComponent/PresignedImageComponent";
 import PresignedVideo from "../PresignedVideoComponent/PresignedVideoComponent";
-import { isVideoLocation, isVideoType } from "../../utils/media";
 import { skipToken } from "@reduxjs/toolkit/query";
 
 // TODO move to a shared file

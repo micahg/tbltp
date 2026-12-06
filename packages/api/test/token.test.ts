@@ -113,6 +113,20 @@ describe("token", () => {
       }
       expect(resp.statusCode).toBe(400);
     });
+
+    it("Should fail with a video asset", async () => {
+      let resp = await request(app).put("/asset").send({ name: "test" });
+      expect(resp.statusCode).toBe(201);
+      const assetId = resp.body._id;
+      await assetsCollection.updateOne(
+        { _id: new BSON.ObjectId(assetId) },
+        { $set: { location: `public/u/assets/${assetId}.mp4` } },
+      );
+      resp = await request(app)
+        .put("/token")
+        .send({ name: "test", asset: assetId });
+      expect(resp.statusCode).toBe(400);
+    });
   });
   describe("update", () => {
     beforeEach(async () => {
