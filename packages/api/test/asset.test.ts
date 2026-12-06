@@ -290,6 +290,32 @@ describe("asset", () => {
       expect(assets).not.toBeNull();
       expect(assets).toHaveLength(1);
     });
+
+    it("Should accept a video upload for asset data", async () => {
+      const created = await request(app)
+        .put("/asset")
+        .send({ name: "video asset" });
+      expect(created.statusCode).toBe(201);
+
+      const committed = await uploadAssetData(
+        app,
+        created.body._id,
+        "test/assets/tiny.mp4",
+        "video/mp4",
+      );
+      expect(committed.statusCode).toBe(200);
+      expect(committed.body.location).toMatch(
+        /public\/[a-f0-9]{24}\/assets\/[a-f0-9]{24}\.mp4/,
+      );
+      expect(committed.body.url).toMatch(/X-Amz-Signature/);
+    });
+
+    it("Should 400 when the content type is not an image or mp4 video", async () => {
+      const resp = await request(app)
+        .post("/asset/aaaaaaaaaaaaaaaaaaaaaaaa/data")
+        .send({ contentType: "video/webm" });
+      expect(resp.statusCode).toBe(400);
+    });
   });
   describe("data immutability", () => {
     beforeEach(() => {

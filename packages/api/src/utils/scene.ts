@@ -5,7 +5,7 @@ import { IUser } from "../models/user";
 import { IToken } from "../models/token";
 import { TokenInstanceModel } from "../models/tokeninstance";
 import { Rect } from "@micahg/tbltp-common";
-import { VALID_CONTENT_TYPES } from "./constants";
+import { VALID_OVERLAY_CONTENT_TYPES } from "./constants";
 
 export type SceneLayer = "overlay" | "detail" | "player";
 
@@ -130,7 +130,7 @@ export function sceneOverlayDataValidator() {
         errorMessage: "Content type must be a string",
       },
       isIn: {
-        options: [VALID_CONTENT_TYPES],
+        options: [VALID_OVERLAY_CONTENT_TYPES],
         errorMessage: "Invalid content type",
       },
     },
