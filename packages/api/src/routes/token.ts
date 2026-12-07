@@ -35,13 +35,13 @@ export async function createOrUpdateToken(
     // MAKE SURE THEY'RE USING THEIR ASSET (and that it exists)
     if (withAsset && !asset) {
       log.error(`Unable to find asset: ${req.body.asset}`);
-      return next({ status: 400 });
+      return next({ status: 404 });
     }
 
     // tokens are drawn as still images
     if (asset && isVideoLocation(asset.location)) {
       log.error(`Token cannot use a video asset: ${req.body.asset}`);
-      return next({ status: 400 });
+      return next({ status: 409 });
     }
 
     if ("_id" in req.body) {
