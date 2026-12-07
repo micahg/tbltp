@@ -1,5 +1,3 @@
-import { IMAGE_CONTENT_TYPES } from "@micahg/tbltp-common";
-
 export const STARTUP_CHECK_SIG = "startup_check";
 export const STARTUP_DONE_SIG = "startup_done";
 export const ASSETS_UPDATED_SIG = "event_updated";
@@ -22,12 +20,6 @@ export const SCENE_TOKEN_PATH = "/scene/:id/token";
 export const TOKEN_INSTANCE_PATH = "/tokeninstance/:id";
 
 export const VALID_LAYERS = ["overlay", "detail", "player"];
-/**
- * Content types the scene overlay accepts. The overlay is painted by the
- * editor and composited as an image, so video is never valid there even
- * though asset data (e.g. a scene background layer) may be video.
- */
-export const VALID_OVERLAY_CONTENT_TYPES = IMAGE_CONTENT_TYPES;
 export const DEST_FOLDER = "public";
 // presigned uploads target single-use staging keys under this folder --
 // never the final asset keys (which live under DEST_FOLDER)

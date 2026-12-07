@@ -4,8 +4,7 @@ import { IScene, Scene } from "../models/scene";
 import { IUser } from "../models/user";
 import { IToken } from "../models/token";
 import { TokenInstanceModel } from "../models/tokeninstance";
-import { Rect } from "@micahg/tbltp-common";
-import { VALID_OVERLAY_CONTENT_TYPES } from "./constants";
+import { IMAGE_CONTENT_TYPES, Rect } from "@micahg/tbltp-common";
 
 export type SceneLayer = "overlay" | "detail" | "player";
 
@@ -130,7 +129,9 @@ export function sceneOverlayDataValidator() {
         errorMessage: "Content type must be a string",
       },
       isIn: {
-        options: [VALID_OVERLAY_CONTENT_TYPES],
+        // the overlay is painted by the editor and composited as an image, so
+        // video is never valid here even though asset data may be video
+        options: [IMAGE_CONTENT_TYPES],
         errorMessage: "Invalid content type",
       },
     },
