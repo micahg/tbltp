@@ -218,9 +218,7 @@ describe("asset", () => {
       }
       expect(resp.statusCode).toBe(200);
       try {
-        resp = await request(app)
-          .put(url)
-          .send({ contentType: "image/png" });
+        resp = await request(app).put(url).send({ contentType: "image/png" });
       } catch (err) {
         fail(`Asset Upload Exception: ${JSON.stringify(err)}`);
       }
@@ -310,10 +308,28 @@ describe("asset", () => {
       expect(committed.body.url).toMatch(/X-Amz-Signature/);
     });
 
-    it("Should 400 when the content type is not an image or mp4 video", async () => {
+    it("Should accept a webm video upload for asset data", async () => {
+      const created = await request(app)
+        .put("/asset")
+        .send({ name: "webm asset" });
+      expect(created.statusCode).toBe(201);
+
+      const committed = await uploadAssetData(
+        app,
+        created.body._id,
+        "test/assets/tiny.webm",
+        "video/webm",
+      );
+      expect(committed.statusCode).toBe(200);
+      expect(committed.body.location).toMatch(
+        /public\/[a-f0-9]{24}\/assets\/[a-f0-9]{24}\.webm/,
+      );
+    });
+
+    it("Should 400 when the content type is not a supported image or video", async () => {
       const resp = await request(app)
         .post("/asset/aaaaaaaaaaaaaaaaaaaaaaaa/data")
-        .send({ contentType: "video/webm" });
+        .send({ contentType: "video/quicktime" });
       expect(resp.statusCode).toBe(400);
     });
   });

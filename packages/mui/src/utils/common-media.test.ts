@@ -4,6 +4,7 @@ describe("media", () => {
   test.each([
     ["public/u1/assets/a1.mp4", true],
     ["public/u1/assets/a1.MP4", true],
+    ["public/u1/assets/a1.webm", true],
     ["public/u1/assets/a1.png", false],
     ["public/u1/assets/a1.jpg", false],
     ["public/u1/assets/a1", false],

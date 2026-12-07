@@ -1,8 +1,7 @@
+import { VIDEO_EXTENSIONS } from "./constants";
+
 /** Media kinds an asset's data may hold. */
 export type MediaKind = "image" | "video";
-
-/** Extensions of stored asset data that is video. */
-export const VIDEO_EXTENSIONS = ["mp4"];
 
 /**
  * Whether a stored asset location (`public/<user>/assets/<id>.<ext>`) holds

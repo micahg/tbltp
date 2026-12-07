@@ -12,7 +12,12 @@ import { useDispatch, useSelector } from "react-redux";
 import { GameMasterAction } from "../GameMasterActionComponent/GameMasterActionComponent";
 import { LoadProgress } from "../../utils/content";
 import ErrorAlertComponent from "../ErrorAlertComponent/ErrorAlertComponent.lazy";
-import { isVideoLocation, isVideoType, Scene } from "@micahg/tbltp-common";
+import {
+  isVideoLocation,
+  isVideoType,
+  Scene,
+  VIDEO_CONTENT_TYPES,
+} from "@micahg/tbltp-common";
 import { saveSceneFlow } from "../../thunks/createSceneFlow";
 import {
   useAssignSceneLayerAssetMutation,
@@ -216,7 +221,7 @@ const SceneComponent = ({ populateToolbar, scene }: SceneComponentProps) => {
     if (imagesPending) return; // locked while stored images are downloading
     const input = document.createElement("input");
     input.type = "file";
-    input.accept = "image/*,video/mp4";
+    input.accept = ["image/*", ...VIDEO_CONTENT_TYPES].join(",");
     input.multiple = false;
     input.onchange = () => {
       if (input.files?.[0]) layer.pick(input.files[0]);

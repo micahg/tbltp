@@ -2,12 +2,7 @@ import { randomUUID } from "node:crypto";
 import { HydratedDocument } from "mongoose";
 import { IUser } from "../models/user";
 import { AssetModel, IAsset } from "../models/asset";
-import {
-  CONTENT_TYPE_EXTS,
-  IMMUTABLE_CACHE_CONTROL,
-  STAGING_FOLDER,
-  VALID_CONTENT_TYPES,
-} from "./constants";
+import { IMMUTABLE_CACHE_CONTROL, STAGING_FOLDER } from "./constants";
 import { log } from "./logger";
 import {
   copyObject,
@@ -18,13 +13,13 @@ import {
   locationToKey,
   objectExists,
 } from "./s3store";
-import { ASSET_FIELDS } from "@micahg/tbltp-common";
+import { ASSET_FIELDS, extensionForContentType } from "@micahg/tbltp-common";
 
 export function getValidExtension(contentType: string) {
-  const idx = VALID_CONTENT_TYPES.indexOf(contentType);
-  if (idx === -1)
+  const ext = extensionForContentType(contentType);
+  if (!ext)
     throw new Error(`Invalid mime type: ${contentType}`, { cause: 406 });
-  return CONTENT_TYPE_EXTS[idx];
+  return ext;
 }
 
 export function buildAssetLocation(
