@@ -2,6 +2,7 @@ import { NextFunction, Request, Response } from "express";
 import { getOrCreateUser } from "../utils/user";
 import { log } from "../utils/logger";
 import { createUserToken, getUserToken, listUserTokens } from "../utils/token";
+import { isVideoLocation } from "@micahg/tbltp-common";
 import { getUserAsset } from "../utils/asset";
 import { errorMessage, errorStatus, knownMongoError } from "../utils/errors";
 import { deleteUserTokenInstances } from "../utils/tokeninstance";
@@ -34,7 +35,13 @@ export async function createOrUpdateToken(
     // MAKE SURE THEY'RE USING THEIR ASSET (and that it exists)
     if (withAsset && !asset) {
       log.error(`Unable to find asset: ${req.body.asset}`);
-      return next({ status: 400 });
+      return next({ status: 404 });
+    }
+
+    // tokens are drawn as still images
+    if (asset && isVideoLocation(asset.location)) {
+      log.error(`Token cannot use a video asset: ${req.body.asset}`);
+      return next({ status: 409 });
     }
 
     if ("_id" in req.body) {

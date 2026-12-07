@@ -9,7 +9,8 @@ import { MongoClient, Db } from "mongodb";
 import { MongoMemoryServer } from "mongodb-memory-server";
 import { Server } from "node:http";
 
-const S3_ENDPOINT = "http://127.0.0.1:4566";
+// override to run against an isolated localstack (see AGENTS.md)
+const S3_ENDPOINT = process.env["TEST_S3_ENDPOINT"] || "http://127.0.0.1:4566";
 const S3_REGION = "us-east-1";
 const S3_CREDENTIALS = { accessKeyId: "test", secretAccessKey: "test" };
 

@@ -97,6 +97,25 @@ describe("<SceneComponent />", () => {
       );
     });
 
+    test("it should show a stored video layer and unlock on its metadata", () => {
+      mockAssets.p1 = {
+        _id: "p1",
+        location: "public/u1/assets/p1.mp4",
+        url: "https://example.test/p1.mp4",
+      };
+      render(<SceneComponent scene={scene} />);
+
+      const video = screen.getByLabelText("Player background");
+      expect(video.tagName).toBe("VIDEO");
+      expect(video).toHaveAttribute("src", "https://example.test/p1.mp4");
+
+      const button = screen.getByRole("button", { name: "Player Background" });
+      fireEvent.load(screen.getByAltText("Detailed background"));
+      expect(button).toBeDisabled();
+      fireEvent.loadedMetadata(video);
+      expect(button).toBeEnabled();
+    });
+
     test("it should lock image selection until stored images load", () => {
       render(<SceneComponent scene={scene} />);
       const button = screen.getByRole("button", { name: "Player Background" });

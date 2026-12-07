@@ -12,7 +12,12 @@ import { useDispatch, useSelector } from "react-redux";
 import { GameMasterAction } from "../GameMasterActionComponent/GameMasterActionComponent";
 import { LoadProgress } from "../../utils/content";
 import ErrorAlertComponent from "../ErrorAlertComponent/ErrorAlertComponent.lazy";
-import { Scene } from "@micahg/tbltp-common";
+import {
+  isVideoLocation,
+  isVideoType,
+  Scene,
+  VIDEO_CONTENT_TYPES,
+} from "@micahg/tbltp-common";
 import { saveSceneFlow } from "../../thunks/createSceneFlow";
 import {
   useAssignSceneLayerAssetMutation,
@@ -33,6 +38,7 @@ import {
   setEditingSceneId,
 } from "../../slices/editorUiSlice";
 import PresignedImage from "../PresignedImageComponent/PresignedImageComponent";
+import PresignedVideo from "../PresignedVideoComponent/PresignedVideoComponent";
 import { skipToken } from "@reduxjs/toolkit/query";
 
 // TODO move to a shared file
@@ -46,10 +52,11 @@ interface SceneComponentProps {
 }
 
 /**
- * State for one image layer. The image shown is either the stored asset (via
- * its presigned download url) or a locally picked file (via an object url);
- * the browser loads and decodes it, and `onLoad` reports its dimensions for
- * the aspect ratio check.
+ * State for one image or video layer. The media shown is either the stored
+ * asset (via its presigned download url) or a locally picked file (via an
+ * object url); the browser loads and decodes it, and `onLoad` (images) or
+ * `onLoadedMetadata` (video) reports its dimensions for the aspect ratio
+ * check.
  */
 function useLayerImage(assetId?: string) {
   const { data: asset, isError: assetError } = useGetAssetByIdQuery(
@@ -68,8 +75,14 @@ function useLayerImage(assetId?: string) {
     return () => URL.revokeObjectURL(url);
   }, [file]);
 
+  // a locally picked file supersedes the stored asset's kind too
+  const isVideo = file
+    ? isVideoType(file.type)
+    : isVideoLocation(asset?.location);
+
   return {
     file,
+    isVideo,
     size,
     updated,
     // a locally picked image supersedes the stored one
@@ -85,6 +98,11 @@ function useLayerImage(assetId?: string) {
     onLoad: (event: React.SyntheticEvent<HTMLImageElement>) => {
       const { naturalWidth, naturalHeight } = event.currentTarget;
       setSize([naturalWidth, naturalHeight]);
+      setSettled(true);
+    },
+    onLoadedMetadata: (event: React.SyntheticEvent<HTMLVideoElement>) => {
+      const { videoWidth, videoHeight } = event.currentTarget;
+      setSize([videoWidth, videoHeight]);
       setSettled(true);
     },
     // only called for final failures (expired urls are refreshed first)
@@ -118,17 +136,28 @@ const LayerPanel = ({
       width: "25vw",
     }}
   >
-    {layer.src && (
-      <PresignedImage
-        src={layer.src}
-        location={layer.location}
-        alt={alt}
-        className={styles.image}
-        style={{ opacity: layer.pending ? 0.5 : 1 }}
-        onLoad={layer.onLoad}
-        onError={layer.onError}
-      />
-    )}
+    {layer.src &&
+      (layer.isVideo ? (
+        <PresignedVideo
+          src={layer.src}
+          location={layer.location}
+          aria-label={alt}
+          className={styles.image}
+          style={{ opacity: layer.pending ? 0.5 : 1 }}
+          onLoadedMetadata={layer.onLoadedMetadata}
+          onError={layer.onError}
+        />
+      ) : (
+        <PresignedImage
+          src={layer.src}
+          location={layer.location}
+          alt={alt}
+          className={styles.image}
+          style={{ opacity: layer.pending ? 0.5 : 1 }}
+          onLoad={layer.onLoad}
+          onError={layer.onError}
+        />
+      ))}
     {progress > 0 && progress < 100 && (
       <LinearProgress variant="determinate" value={progress} />
     )}
@@ -192,7 +221,7 @@ const SceneComponent = ({ populateToolbar, scene }: SceneComponentProps) => {
     if (imagesPending) return; // locked while stored images are downloading
     const input = document.createElement("input");
     input.type = "file";
-    input.accept = "image/*";
+    input.accept = ["image/*", ...VIDEO_CONTENT_TYPES].join(",");
     input.multiple = false;
     input.onchange = () => {
       if (input.files?.[0]) layer.pick(input.files[0]);

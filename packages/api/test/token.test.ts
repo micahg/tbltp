@@ -88,7 +88,7 @@ describe("token", () => {
       expect(tokens).not.toBeNull();
       expect(tokens).toHaveLength(1);
     });
-    it("Should fail with someone elses asset", async () => {
+    it("Should 404 with someone elses asset", async () => {
       let resp;
       try {
         resp = await request(app).put("/asset").send({ name: "test" });
@@ -111,7 +111,21 @@ describe("token", () => {
       } catch (err) {
         fail(`Exception: ${JSON.stringify(err)}`);
       }
-      expect(resp.statusCode).toBe(400);
+      expect(resp.statusCode).toBe(404);
+    });
+
+    it("Should 409 with a video asset", async () => {
+      let resp = await request(app).put("/asset").send({ name: "test" });
+      expect(resp.statusCode).toBe(201);
+      const assetId = resp.body._id;
+      await assetsCollection.updateOne(
+        { _id: new BSON.ObjectId(assetId) },
+        { $set: { location: `public/u/assets/${assetId}.mp4` } },
+      );
+      resp = await request(app)
+        .put("/token")
+        .send({ name: "test", asset: assetId });
+      expect(resp.statusCode).toBe(409);
     });
   });
   describe("update", () => {
@@ -184,9 +198,9 @@ describe("token", () => {
       } catch (err) {
         fail(`Exception: ${JSON.stringify(err)}`);
       }
-      expect(resp.statusCode).toBe(400);
+      expect(resp.statusCode).toBe(404);
     });
-    it("Should fail to update the token to someone elses asset", async () => {
+    it("Should 404 updating the token to someone elses asset", async () => {
       let resp;
       try {
         resp = await request(app).put("/token").send({ name: "test" });
@@ -223,7 +237,7 @@ describe("token", () => {
       } catch (err) {
         fail(`Exception: ${JSON.stringify(err)}`);
       }
-      expect(resp.statusCode).toBe(400);
+      expect(resp.statusCode).toBe(404);
     });
 
     it("Should update the token asset", async () => {

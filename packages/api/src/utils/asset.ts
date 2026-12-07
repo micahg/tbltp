@@ -1,9 +1,13 @@
-import { ASSET_FIELDS, ASSET_SUMMARY_FIELDS } from "@micahg/tbltp-common";
+import {
+  ASSET_CONTENT_TYPES,
+  ASSET_FIELDS,
+  ASSET_SUMMARY_FIELDS,
+} from "@micahg/tbltp-common";
 import { Asset, AssetModel, IAsset } from "../models/asset";
 import { IScene } from "../models/scene";
 import { IToken } from "../models/token";
 import { IUser } from "../models/user";
-import { MAX_DOWNLOAD_URL_LOCATIONS, VALID_CONTENT_TYPES } from "./constants";
+import { MAX_DOWNLOAD_URL_LOCATIONS } from "./constants";
 import { NAME_REGEX } from "../routes/scene";
 import { checkSchema } from "express-validator";
 import { knownMongoError } from "./errors";
@@ -70,7 +74,7 @@ export function assetDataUploadValidator() {
         errorMessage: "Content type must be a string",
       },
       isIn: {
-        options: [VALID_CONTENT_TYPES],
+        options: [ASSET_CONTENT_TYPES],
         errorMessage: "Invalid content type",
       },
     },
