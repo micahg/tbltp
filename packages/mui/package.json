@@ -37,8 +37,8 @@
   "scripts": {
     "start": "vite",
     "build": "vite build",
-    "test": "jest",
-    "test:utils": "jest --runInBand test/",
+    "test": "NODE_OPTIONS=--experimental-vm-modules jest",
+    "test:utils": "NODE_OPTIONS=--experimental-vm-modules jest --runInBand test/",
     "lint": "eslint src",
     "lint:fix": "eslint src --fix"
   },
