@@ -10,6 +10,10 @@ see [AGENTS.md](AGENTS.md).
 
 # Local Development
 
+To run without VS Code, put your LocalStack auth token in `.env` (step 1
+below), run `npm install`, then `./scripts/dev-noauth.sh`. It does the rest,
+including bucket CORS. The manual steps follow.
+
 Prerequisites: Docker, Node.js, and VS Code (the launch configurations in
 `.vscode/launch.json` drive the dev servers).
 

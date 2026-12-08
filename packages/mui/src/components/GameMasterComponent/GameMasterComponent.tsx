@@ -114,7 +114,6 @@ const GameMasterComponent = () => {
   const [doot, setDoot] = useState<number>(0);
   // scene key is used to force rerender of scene creation component
   const [sceneKey, setSceneKey] = useState<number>(0);
-  const [sceneCount, setSceneCount] = useState<number>(0);
   const [focusedComponent, setFocusedComponent] = useState<FocusedComponent>(
     FocusedComponent.ContentEditor,
   );
@@ -223,16 +222,6 @@ const GameMasterComponent = () => {
     if (!tableState?.scene) return;
     dispatch(setEditingSceneId(tableState.scene));
   }, [dispatch, tableState]);
-
-  useEffect(() => {
-    if (scenes.length === sceneCount) return;
-
-    // if we added a scene, increase the key so we redraw the scene component
-    if (scenes.length > sceneCount) setSceneKey(sceneKey + 1);
-
-    // keep the count in sync
-    setSceneCount(scenes.length);
-  }, [sceneCount, sceneKey, scenes]);
 
   /**
    * Load all the scene tokens
