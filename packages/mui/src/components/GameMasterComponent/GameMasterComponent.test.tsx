@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import GameMasterComponent from "./GameMasterComponent";
 
@@ -8,8 +8,9 @@ jest.mock("react-redux", () => ({
   useStore: () => ({}),
 }));
 
+let mockScenes: { _id: string }[] = [];
 jest.mock("../../api/scene", () => ({
-  useGetScenesQuery: () => ({ data: [] }),
+  useGetScenesQuery: () => ({ data: mockScenes }),
 }));
 
 jest.mock("../../api/tableState", () => ({
@@ -28,11 +29,21 @@ jest.mock("../ContentEditor/ContentEditor.lazy", () => {
   return MockContentEditor;
 });
 
-jest.mock("../SceneComponent/SceneComponent.lazy", () => () => null);
+const mockSceneMount = jest.fn();
+jest.mock("../SceneComponent/SceneComponent.lazy", () => {
+  const { useEffect } = jest.requireActual("react");
+  const MockScene = () => {
+    useEffect(() => mockSceneMount(), []);
+    return null;
+  };
+  return MockScene;
+});
 jest.mock("../AssetsComponent/AssetsComponent.lazy", () => () => null);
 jest.mock("../TokensComponent/TokensComponent.lazy", () => () => null);
 jest.mock("../NavigationDrawerComponent/NavigationDrawerComponent.lazy", () => {
-  const MockNavigationDrawer = () => null;
+  const MockNavigationDrawer = (props: { handleCreateScene: () => void }) => (
+    <button onClick={props.handleCreateScene}>new scene</button>
+  );
   MockNavigationDrawer.displayName = "MockNavigationDrawer";
   return MockNavigationDrawer;
 });
@@ -45,5 +56,16 @@ describe("<GameMasterComponent />", () => {
     expect(screen.getByLabelText("open drawer")).toBeInTheDocument();
     expect(screen.getByTestId("ContentEditor")).toBeInTheDocument();
     expect(screen.getByText(/Max:/)).toBeInTheDocument();
+  });
+
+  // remounting mid-save would throw away the upload progress state
+  test("keeps the scene component mounted when a scene is added", () => {
+    const { rerender } = render(<GameMasterComponent />);
+    fireEvent.click(screen.getByText("new scene"));
+
+    mockScenes = [{ _id: "1" }];
+    rerender(<GameMasterComponent />);
+
+    expect(mockSceneMount).toHaveBeenCalledTimes(1);
   });
 });

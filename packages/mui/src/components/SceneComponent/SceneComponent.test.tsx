@@ -1,7 +1,14 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import "@testing-library/jest-dom";
 import SceneComponent from "./SceneComponent";
 import { Scene } from "@micahg/tbltp-common";
+import { saveSceneFlow } from "../../thunks/createSceneFlow";
 
 jest.mock("react-redux", () => ({
   useDispatch: () => jest.fn(),
@@ -235,6 +242,32 @@ describe("<SceneComponent />", () => {
       loadAs("Detailed background", 200, 100);
 
       expect(screen.queryByText(/does not match/)).not.toBeInTheDocument();
+    });
+
+    test("it should wipe a layer along with its upload", async () => {
+      let finish = () => {};
+      jest.mocked(saveSceneFlow).mockReturnValue(
+        new Promise((resolve) => {
+          finish = () => resolve({} as Scene);
+        }),
+      );
+      render(<SceneComponent />);
+      fireEvent.change(screen.getByLabelText("Scene Name"), {
+        target: { value: "a scene" },
+      });
+      pick("Player Background", new File(["x"], "player.png"));
+      await screen.findByAltText("Player background");
+      expect(screen.queryByTestId("upload-wipe")).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole("button", { name: "Create" }));
+      expect(screen.getByTestId("upload-wipe")).toHaveStyle({ left: "0%" });
+
+      const [args] = jest.mocked(saveSceneFlow).mock.calls[0];
+      act(() => args.playerProgress?.({ progress: 0.4, img: "" }));
+      expect(screen.getByTestId("upload-wipe")).toHaveStyle({ left: "40%" });
+
+      await act(async () => finish());
+      expect(screen.queryByTestId("upload-wipe")).not.toBeInTheDocument();
     });
   });
 });

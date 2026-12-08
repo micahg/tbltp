@@ -2,3 +2,21 @@
   z-index: 1;
   width: 100%;
 }
+
+.media {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+/* washes out the part of the image or video that has not uploaded yet */
+.wipe {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  backdrop-filter: grayscale(1);
+  background: rgb(255 255 255 / 55%);
+  transition: left 0.2s linear;
+}

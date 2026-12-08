@@ -1,12 +1,5 @@
 import styles from "./SceneComponent.module.css";
-import {
-  Alert,
-  Box,
-  Button,
-  LinearProgress,
-  TextField,
-  Tooltip,
-} from "@mui/material";
+import { Alert, Box, Button, TextField, Tooltip } from "@mui/material";
 import { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { GameMasterAction } from "../GameMasterActionComponent/GameMasterActionComponent";
@@ -120,7 +113,7 @@ const LayerPanel = ({
 }: {
   layer: LayerImage;
   alt: string;
-  progress: number;
+  progress?: number; // undefined unless this layer is being uploaded
   onSelect: () => void;
 }) => (
   <Box
@@ -136,31 +129,40 @@ const LayerPanel = ({
       width: "25vw",
     }}
   >
-    {layer.src &&
-      (layer.isVideo ? (
-        <PresignedVideo
-          src={layer.src}
-          location={layer.location}
-          aria-label={alt}
-          className={styles.image}
-          style={{ opacity: layer.pending ? 0.5 : 1 }}
-          onLoadedMetadata={layer.onLoadedMetadata}
-          onError={layer.onError}
+    <Box className={styles.media}>
+      {layer.src &&
+        (layer.isVideo ? (
+          <PresignedVideo
+            src={layer.src}
+            location={layer.location}
+            aria-label={alt}
+            className={styles.image}
+            style={{ opacity: layer.pending ? 0.5 : 1 }}
+            onLoadedMetadata={layer.onLoadedMetadata}
+            onError={layer.onError}
+          />
+        ) : (
+          <PresignedImage
+            src={layer.src}
+            location={layer.location}
+            alt={alt}
+            className={styles.image}
+            style={{ opacity: layer.pending ? 0.5 : 1 }}
+            onLoad={layer.onLoad}
+            onError={layer.onError}
+          />
+        ))}
+      {layer.src && progress !== undefined && progress < 100 && (
+        <div
+          data-testid="upload-wipe"
+          role="progressbar"
+          aria-label={`${alt} upload`}
+          aria-valuenow={Math.round(progress)}
+          className={styles.wipe}
+          style={{ left: `${progress}%` }}
         />
-      ) : (
-        <PresignedImage
-          src={layer.src}
-          location={layer.location}
-          alt={alt}
-          className={styles.image}
-          style={{ opacity: layer.pending ? 0.5 : 1 }}
-          onLoad={layer.onLoad}
-          onError={layer.onError}
-        />
-      ))}
-    {progress > 0 && progress < 100 && (
-      <LinearProgress variant="determinate" value={progress} />
-    )}
+      )}
+    </Box>
   </Box>
 );
 
@@ -174,8 +176,8 @@ const SceneComponent = ({ populateToolbar, scene }: SceneComponentProps) => {
   const [creating, setCreating] = useState<boolean>(false);
   const [nameError, setNameError] = useState<string>();
   // upload progress
-  const [playerProgress, setPlayerProgress] = useState<number>(0);
-  const [detailProgress, setDetailProgress] = useState<number>(0);
+  const [playerProgress, setPlayerProgress] = useState<number>();
+  const [detailProgress, setDetailProgress] = useState<number>();
   const error = useSelector(selectEditorUiError);
   const [createScene] = useCreateSceneMutation();
   const [updateAsset] = useUpdateAssetMutation();
@@ -243,20 +245,18 @@ const SceneComponent = ({ populateToolbar, scene }: SceneComponentProps) => {
       return; // TODO ERROR
     }
 
+    const playerFile = !scene || player.updated ? player.file : undefined;
+    const detailFile = !scene || detail.updated ? detail.file : undefined;
+    // wash out every layer being uploaded, including one still waiting its turn
+    setPlayerProgress(playerFile ? 0 : undefined);
+    setDetailProgress(detailFile ? 0 : undefined);
+
     saveSceneFlow(
       {
         scene,
         description: name,
-        player: scene
-          ? player.updated
-            ? player.file
-            : undefined
-          : player.file,
-        detail: scene
-          ? detail.updated
-            ? detail.file
-            : undefined
-          : detail.file,
+        player: playerFile,
+        detail: detailFile,
         // set on create and whenever the player image changes, since the
         // viewport is derived from the player image dimensions
         viewport: scene ? (player.updated ? vpData : undefined) : vpData,
@@ -288,6 +288,10 @@ const SceneComponent = ({ populateToolbar, scene }: SceneComponentProps) => {
       .catch(() => {
         // banner/error state is handled by createSceneFlow callbacks
         setCreating(false);
+      })
+      .finally(() => {
+        setPlayerProgress(undefined);
+        setDetailProgress(undefined);
       });
   };
 
