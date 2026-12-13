@@ -40,7 +40,7 @@ export default [
       },
     },
     plugins: {
-      react,
+      react: fixupPluginRules(react),
       "react-hooks": fixupPluginRules(reacthooks),
     },
     rules: {
