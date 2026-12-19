@@ -19,7 +19,7 @@ import {
   renderToken,
   storeOverlay,
 } from "./render";
-import { applyUpdate } from "./scene";
+import { applyUpdate, presentFrame } from "./scene";
 import type { WorkerPost, WorkerState } from "./state";
 import { GUIDE_FILL, MIN_BRUSH, ZOOM_STEP } from "./state";
 import { renderThings, thingAt } from "./things";
@@ -114,13 +114,45 @@ function animateSelection(state: WorkerState): void {
   requestAnimationFrame(() => animateSelection(state));
 }
 
+/**
+ * Commands which take a finished selection off the screen, either because they
+ * start something new or because they move what the selection covered.
+ */
+const CLEARS_SELECTION = new Set([
+  "clear",
+  "delete_token",
+  "end_move",
+  "end_panning",
+  "erase",
+  "move",
+  "move_token",
+  "obscure",
+  "paint",
+  "record",
+  "resize",
+  "reveal",
+  "rotate",
+  "select",
+  "token",
+  "update",
+  "wait",
+  "zoom_in",
+  "zoom_out",
+]);
+
 export async function dispatch(
   state: WorkerState,
   evt: MessageEvent,
   post: WorkerPost,
 ): Promise<void> {
-  console.log(evt.data.cmd);
+  // frames arrive constantly and would drown out everything else
+  if (evt.data.cmd !== "frame") console.log(evt.data.cmd);
+  if (CLEARS_SELECTION.has(evt.data.cmd)) state.tools.selection = undefined;
   switch (evt.data.cmd) {
+    case "frame": {
+      presentFrame(state, evt.data.location, evt.data.frame);
+      break;
+    }
     case "init": {
       // ensure the visible canvas is valid
       const offCanvas = evt.data.canvas as OffscreenCanvas | undefined;
@@ -389,6 +421,8 @@ export async function dispatch(
       if (state.tools.panning) {
         post({ cmd: "pan_complete" });
       } else {
+        const { startX, startY, endX, endY } = state.tools.pointer;
+        state.tools.selection = { x1: startX, y1: startY, x2: endX, y2: endY };
         post({
           cmd: "select_complete",
           rect: rectFromPoints(
