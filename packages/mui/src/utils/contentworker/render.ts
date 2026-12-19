@@ -1,7 +1,7 @@
 import type { DrawContext, DrawableToken } from "../drawing";
 import { createPoints, firstZoomStep } from "../geometry";
 import type { WorkerPost, WorkerState } from "./state";
-import { ZOOM_STEP } from "./state";
+import { GUIDE_FILL, ZOOM_STEP } from "./state";
 import { renderThings } from "./things";
 import {
   adjustZoomFromViewport,
@@ -40,6 +40,14 @@ export function renderDisplay(state: WorkerState): void {
   if (state.layers.background) draw(state.layers.background);
   ctx.globalAlpha = state.settings.displayOpacity;
   state.layers.composition.forEach(draw);
+  ctx.restore();
+
+  const selection = state.tools.selection;
+  if (!selection) return;
+  const { x1, y1, x2, y2 } = selection;
+  ctx.save();
+  ctx.fillStyle = GUIDE_FILL;
+  ctx.fillRect(x1, y1, x2 - x1, y2 - y1);
   ctx.restore();
 }
 
