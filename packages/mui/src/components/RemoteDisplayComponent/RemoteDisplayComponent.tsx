@@ -60,11 +60,10 @@ const RemoteDisplayComponent = () => {
   const [worker, setWorker] = useState<Worker>();
 
   // a video background is played here; the worker only draws its frames
-  useVideoFrames(
-    worker,
-    tableData?.state?.background,
-    tableData?.state?.backgroundUrl,
-  );
+  useVideoFrames(worker, {
+    location: tableData?.state?.background,
+    url: tableData?.state?.backgroundUrl,
+  });
 
   // API calls (refreshing an expired video url) need the device's token; with
   // auth off there is none to send

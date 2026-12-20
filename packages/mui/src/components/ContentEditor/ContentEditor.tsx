@@ -162,7 +162,7 @@ const ContentEditor = ({
   );
   // the detail layer, when present, is what the editor shows
   const backgroundAsset = detailAsset?.location ? detailAsset : playerAsset;
-  useVideoFrames(worker, backgroundAsset?.location, backgroundAsset?.url);
+  useVideoFrames(worker, backgroundAsset);
   const { data: sceneTokenInstances = [] } = useGetSceneTokenInstancesQuery(
     scene?._id ?? skipToken,
   );

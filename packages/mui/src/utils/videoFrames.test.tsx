@@ -30,13 +30,15 @@ describe("useVideoFrames", () => {
   });
 
   test("it does nothing for an image", () => {
-    renderHook(() => useVideoFrames(worker, "a/b.png", URL_ONE));
+    renderHook(() =>
+      useVideoFrames(worker, { location: "a/b.png", url: URL_ONE }),
+    );
     expect(video()).toBeNull();
   });
 
   test("it transfers frames and cleans up", async () => {
     const { unmount } = renderHook(() =>
-      useVideoFrames(worker, LOCATION, URL_ONE),
+      useVideoFrames(worker, { location: LOCATION, url: URL_ONE }),
     );
     expect(video()?.crossOrigin).toBe("anonymous");
     await act(() => onFrame());
@@ -50,7 +52,7 @@ describe("useVideoFrames", () => {
 
   test("a re-signed url does not restart playback", () => {
     const { rerender, unmount } = renderHook(
-      (url: string) => useVideoFrames(worker, LOCATION, url),
+      (url: string) => useVideoFrames(worker, { location: LOCATION, url }),
       { initialProps: URL_ONE },
     );
     const first = video();

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { isVideoLocation } from "@micahg/tbltp-common";
+import { Asset, isVideoLocation } from "@micahg/tbltp-common";
 import { usePresignedUrlRefresher } from "./presignedUrl";
 
 /**
@@ -7,7 +7,8 @@ import { usePresignedUrlRefresher } from "./presignedUrl";
  *
  * Workers cannot decode a media url, so a hidden, muted, looping `<video>`
  * plays on the main thread and every presented frame is handed to the worker
- * as a transferred ImageBitmap. Does nothing unless `location` is a video.
+ * as a transferred ImageBitmap. Does nothing unless the source's location is a
+ * video.
  *
  * The url is only read when playback starts: assets are re-signed on every
  * fetch, and following those changes would restart the video each time. An
@@ -16,9 +17,10 @@ import { usePresignedUrlRefresher } from "./presignedUrl";
  */
 export function useVideoFrames(
   worker: Worker | undefined,
-  location: string | undefined,
-  url: string | undefined,
+  source: Pick<Asset, "location" | "url"> | undefined,
 ) {
+  // depend on the strings, not the object, which may be new on every render
+  const { location, url } = source ?? {};
   const refresh = usePresignedUrlRefresher();
   const latestUrl = useRef(url);
   useEffect(() => {

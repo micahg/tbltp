@@ -77,8 +77,7 @@ describe("<RemoteDisplayComponent />", () => {
 
     expect(useVideoFrames).toHaveBeenLastCalledWith(
       expect.anything(), // the worker
-      "a/b.mp4",
-      "http://s3/b.mp4",
+      { location: "a/b.mp4", url: "http://s3/b.mp4" },
     );
     global.WebSocket = original;
   });
