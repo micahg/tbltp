@@ -158,19 +158,15 @@ export function eraseBrush(
   // un-rotate, scale and translate
   const p = unrotateScaleTranslatePoints(state.view, createPoints([x, y]))[0];
 
-  // copy image so we can clip it shortly
-  const img = ctx.canvas.transferToImageBitmap();
-
+  // cut the circle out in place: copying the whole canvas on every move is slow
   ctx.save();
-  // pay close attention here, rect is clockwise, arc is anticlockwise (last param)
-  // https://developer.mozilla.org/en-US/docs/Web/API/Canvas_API/Tutorial/Compositing#inverse_clipping_path)
+  ctx.globalCompositeOperation = "destination-out";
+  // any opaque colour: the fill left by painting is translucent
+  ctx.fillStyle = "black";
   ctx.beginPath();
-  ctx.rect(0, 0, ctx.canvas.width, ctx.canvas.height);
-  ctx.arc(p.x, p.y, Math.round(radius * state.view.zoom), 0, 2 * Math.PI, true);
-  ctx.clip();
-  ctx.drawImage(img, 0, 0);
+  ctx.arc(p.x, p.y, Math.round(radius * state.view.zoom), 0, 2 * Math.PI);
+  ctx.fill();
   ctx.restore();
-  img.close();
   renderDisplay(state);
 }
 
