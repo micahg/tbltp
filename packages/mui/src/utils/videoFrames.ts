@@ -3,6 +3,12 @@ import { Asset, isVideoLocation } from "@micahg/tbltp-common";
 import { usePresignedUrlRefresher } from "./presignedUrl";
 
 /**
+ * Only ever hand the browser a web url: a `javascript:` or `data:` url, which
+ * a compromised server could send, must not reach the video element.
+ */
+const WEB_URL = /^https?:\/\//i;
+
+/**
  * Play a video background and feed its frames to the content worker.
  *
  * Workers cannot decode a media url, so a hidden, muted, looping `<video>`
@@ -30,7 +36,12 @@ export function useVideoFrames(
   const playable = !!url && isVideoLocation(location);
 
   useEffect(() => {
-    if (!worker || !location || !playable || !latestUrl.current) return;
+    const start = latestUrl.current;
+    if (!worker || !location || !playable || !start) return;
+    if (!WEB_URL.test(start)) {
+      console.error(`Refusing to play a video from a non-web url`);
+      return;
+    }
     const video = document.createElement("video");
     if (!video.requestVideoFrameCallback) {
       console.error(`This browser cannot play video backgrounds`);
@@ -94,13 +105,14 @@ export function useVideoFrames(
       refresh(location)
         .then((fresh) => {
           if (stopped) return;
+          if (!WEB_URL.test(fresh)) throw new Error("not a web url");
           video.src = fresh;
           play();
         })
         .catch((err) => console.error(`Unable to refresh video url: ${err}`));
     };
 
-    video.src = latestUrl.current;
+    video.src = start;
     document.body.appendChild(video);
     handle = video.requestVideoFrameCallback(onFrame);
     play();

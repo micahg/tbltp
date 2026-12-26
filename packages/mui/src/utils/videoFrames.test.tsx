@@ -61,4 +61,17 @@ describe("useVideoFrames", () => {
     expect(first?.getAttribute("src")).toBe(URL_ONE);
     unmount();
   });
+
+  test("it refuses a url that is not http(s)", () => {
+    const error = jest.spyOn(console, "error").mockImplementation(() => {});
+    renderHook(() =>
+      useVideoFrames(worker, {
+        location: LOCATION,
+        url: "javascript:alert(document.domain)",
+      }),
+    );
+    expect(video()).toBeNull();
+    expect(error).toHaveBeenCalled();
+    error.mockRestore();
+  });
 });
