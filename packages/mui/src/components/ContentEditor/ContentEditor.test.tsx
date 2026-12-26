@@ -27,6 +27,7 @@ jest.mock("../../api/scenetoken", () => ({
 jest.mock("../../api/asset", () => ({
   useGetAssetByIdQuery: () => ({ currentData: undefined }),
   useGetAssetsQuery: () => ({ data: [] }),
+  usePresignAssetUrlsMutation: () => [jest.fn()],
 }));
 
 jest.mock("../../api/token", () => ({

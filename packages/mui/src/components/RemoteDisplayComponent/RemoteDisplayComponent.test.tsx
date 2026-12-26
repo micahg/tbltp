@@ -1,7 +1,10 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import "@testing-library/jest-dom";
 import RemoteDisplayComponent from "./RemoteDisplayComponent";
+import { useVideoFrames } from "../../utils/videoFrames";
+
+jest.mock("../../utils/videoFrames", () => ({ useVideoFrames: jest.fn() }));
 
 jest.mock("../../api/environment", () => {
   const environmentConfig = {
@@ -45,5 +48,37 @@ describe("<RemoteDisplayComponent />", () => {
     expect(
       screen.getByText(/Sorry, your browser does not support canvas/),
     ).toBeInTheDocument();
+  });
+
+  test("plays the background named by the table state", () => {
+    const sockets: {
+      close: () => void;
+      onmessage?: (event: { data: string }) => void;
+    }[] = [];
+    const original = global.WebSocket;
+    global.WebSocket = jest.fn(() => {
+      const socket = { close: jest.fn() };
+      sockets.push(socket);
+      return socket;
+    }) as unknown as typeof WebSocket;
+
+    render(
+      <MemoryRouter>
+        <RemoteDisplayComponent />
+      </MemoryRouter>,
+    );
+    act(() =>
+      sockets[0].onmessage?.({
+        data: JSON.stringify({
+          state: { background: "a/b.mp4", backgroundUrl: "http://s3/b.mp4" },
+        }),
+      }),
+    );
+
+    expect(useVideoFrames).toHaveBeenLastCalledWith(
+      expect.anything(), // the worker
+      { location: "a/b.mp4", url: "http://s3/b.mp4" },
+    );
+    global.WebSocket = original;
   });
 });

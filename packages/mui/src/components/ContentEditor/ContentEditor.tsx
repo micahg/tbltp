@@ -37,6 +37,7 @@ import {
   Slider,
   LinearProgress,
 } from "@mui/material";
+import { useVideoFrames } from "../../utils/videoFrames";
 import { setupOffscreenCanvas } from "../../utils/offscreencanvas";
 import { debounce } from "lodash";
 import { LoadProgress } from "../../utils/content";
@@ -159,6 +160,9 @@ const ContentEditor = ({
   const { currentData: overlayAsset } = useGetAssetByIdQuery(
     scene?.overlayId ?? skipToken,
   );
+  // the detail layer, when present, is what the editor shows
+  const backgroundAsset = detailAsset?.location ? detailAsset : playerAsset;
+  useVideoFrames(worker, backgroundAsset);
   const { data: sceneTokenInstances = [] } = useGetSceneTokenInstancesQuery(
     scene?._id ?? skipToken,
   );

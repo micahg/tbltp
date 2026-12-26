@@ -1,8 +1,47 @@
+import { isVideoLocation } from "@micahg/tbltp-common";
 import { LoadProgress, loadImage } from "../content";
 import { copyRect, rotatedWidthAndHeight } from "../geometry";
 import { clearCanvas, fullRerender, renderDisplay } from "./render";
 import type { LayerState, TableUpdate, WorkerPost, WorkerState } from "./state";
 import { renderThings, updateThings } from "./things";
+
+/**
+ * Wait for the first frame of a video background. Resolves false when a newer
+ * update takes over the wait.
+ */
+function firstFrame(layers: LayerState, location: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    layers.awaitingFrame = { location, resolve };
+  });
+}
+
+/**
+ * Take a video frame from the main thread as the new background.
+ */
+export function presentFrame(
+  state: WorkerState,
+  location: string,
+  frame: ImageBitmap,
+): void {
+  const { layers } = state;
+  // a late frame from a video we have since moved away from
+  if (location !== layers.backgroundKey.src) {
+    frame.close();
+    return;
+  }
+  layers.background?.close();
+  layers.background = frame;
+  layers.backgroundFrom = location;
+
+  if (layers.awaitingFrame?.location === location) {
+    layers.awaitingFrame.resolve(true);
+    layers.awaitingFrame = undefined;
+    return;
+  }
+
+  // while a tool is animating, its loop does the drawing
+  if (layers.live && !state.tools.recording) renderDisplay(state);
+}
 
 export async function loadSceneLayers(
   layers: LayerState,
@@ -19,17 +58,25 @@ export async function loadSceneLayers(
   } = update;
   const progress = (p: LoadProgress) => post({ cmd: "progress", evt: p });
 
+  const video = isVideoLocation(background);
+  layers.awaitingFrame?.resolve(false);
+  layers.awaitingFrame = undefined;
+  if (background !== layers.backgroundFrom) layers.live = false;
+
   // gross - if we have a background image, only load it if the revision changed...
   // so here if we see no change we don't bother pulling the new image
   const bgsame =
     !!layers.background &&
-    background === layers.backgroundKey.src &&
-    backgroundRev === layers.backgroundKey.rev;
-  const bgP = background
-    ? bgsame
-      ? Promise.resolve(layers.background as ImageBitmap)
-      : loadImage(backgroundUrl || background, progress)
-    : Promise.resolve(null);
+    background === layers.backgroundFrom &&
+    // a video is replaced by its next frame anyway
+    (video || backgroundRev === layers.backgroundKey.rev);
+  // video is never downloaded here: its frames come from the main thread
+  const bgP: Promise<ImageBitmap | null> =
+    !background || bgsame
+      ? Promise.resolve(null)
+      : video
+        ? firstFrame(layers, background).then(() => null)
+        : loadImage(backgroundUrl || background, progress);
   layers.backgroundKey.src = background || layers.backgroundKey.src;
   layers.backgroundKey.rev = backgroundRev || layers.backgroundKey.rev;
 
@@ -49,9 +96,14 @@ export async function loadSceneLayers(
   // TODO signal an error if either promise fails
   const [bgImg, ovImg] = await Promise.all([bgP, ovP]);
 
+  // a newer update may have moved on to another background while we loaded
+  const current = background === layers.backgroundKey.src;
+
   // keep a copy of these to prevent having to recreate them from the image buffer
-  if (bgImg) {
+  if (bgImg && background && current) {
+    if (layers.background !== bgImg) layers.background?.close();
     layers.background = bgImg;
+    layers.backgroundFrom = background;
   }
 
   if (!overlay) {
@@ -70,7 +122,12 @@ export async function loadSceneLayers(
   }
 
   return {
-    background: bgImg ?? undefined,
+    // read the background back rather than returning what we loaded: video
+    // frames replace (and close) it while we wait
+    background:
+      current && background === layers.backgroundFrom
+        ? layers.background
+        : undefined,
     overlay: ovImg ?? undefined,
   };
 }
@@ -137,6 +194,7 @@ export async function applyUpdate(
       clearCanvas(state);
     }
     fullRerender(state, !viewport);
+    state.layers.live = true;
   } catch (err) {
     console.error(`Unable to load images on update: ${JSON.stringify(err)}`);
   }

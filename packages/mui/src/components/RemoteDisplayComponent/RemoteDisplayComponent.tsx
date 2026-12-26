@@ -17,6 +17,11 @@ import {
   useGetDeviceAuthStateQuery,
   usePollDeviceCodeMutation,
 } from "../../api/devicecode";
+import { useVideoFrames } from "../../utils/videoFrames";
+import {
+  clearAccessTokenGetter,
+  registerAccessTokenGetter,
+} from "../../utils/authBridge";
 
 interface WSStateMessage {
   method?: string;
@@ -53,6 +58,21 @@ const RemoteDisplayComponent = () => {
   const [wsTimer, setWSTimer] = useState<number>();
   const [serverInfo, setServerInfo] = useState<string>();
   const [worker, setWorker] = useState<Worker>();
+
+  // a video background is played here; the worker only draws its frames
+  useVideoFrames(worker, {
+    location: tableData?.state?.background,
+    url: tableData?.state?.backgroundUrl,
+  });
+
+  // API calls (refreshing an expired video url) need the device's token; with
+  // auth off there is none to send
+  useEffect(() => {
+    if (!token || noauth) return;
+    const getter = async () => token;
+    registerAccessTokenGetter(getter);
+    return () => clearAccessTokenGetter(getter);
+  }, [token, noauth]);
 
   /**
    * Process a websocket message with table data

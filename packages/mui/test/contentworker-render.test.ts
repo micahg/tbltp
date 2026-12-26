@@ -201,13 +201,7 @@ describe("content worker render", () => {
 
       renderBrush(state, 100, 100, 10);
 
-      expect(full.arc).toHaveBeenCalledWith(
-        150,
-        150,
-        15,
-        0,
-        2 * Math.PI,
-      );
+      expect(full.arc).toHaveBeenCalledWith(150, 150, 15, 0, 2 * Math.PI);
       expect(full.fill).toHaveBeenCalled();
       expect(visible.drawImage).toHaveBeenCalled();
     });
@@ -244,32 +238,24 @@ describe("content worker render", () => {
   });
 
   describe("eraseBrush", () => {
-    it("uses an inverse clip to remove a circular region", () => {
+    it("cuts a circle out in place, without copying the canvas", () => {
       const state = makeState();
       state.view.viewport = { x: 0, y: 0, width: 800, height: 600 };
       state.view.image = { x: 0, y: 0, width: 1200, height: 900 };
       const full = state.layers.full as unknown as ReturnType<
         typeof makeContext
       >;
-      const bitmap = { close: jest.fn() };
-      full.canvas.transferToImageBitmap.mockReturnValue(bitmap);
       state.layers.background = { width: 1200, height: 900 } as ImageBitmap;
+      let filledWith = "";
+      full.fill.mockImplementation(() => {
+        filledWith = `${full.globalCompositeOperation} ${full.fillStyle}`;
+      });
 
       eraseBrush(state, 100, 100, 10);
 
-      expect(full.canvas.transferToImageBitmap).toHaveBeenCalled();
-      expect(full.rect).toHaveBeenCalledWith(0, 0, 800, 600);
-      expect(full.arc).toHaveBeenCalledWith(
-        150,
-        150,
-        15,
-        0,
-        2 * Math.PI,
-        true,
-      );
-      expect(full.clip).toHaveBeenCalled();
-      expect(full.drawImage).toHaveBeenCalledWith(bitmap, 0, 0);
-      expect(bitmap.close).toHaveBeenCalled();
+      expect(full.arc).toHaveBeenCalledWith(150, 150, 15, 0, 2 * Math.PI);
+      expect(filledWith).toBe("destination-out black");
+      expect(full.canvas.transferToImageBitmap).not.toHaveBeenCalled();
     });
   });
 

@@ -1,7 +1,7 @@
 import type { DrawContext, DrawableToken } from "../drawing";
 import { createPoints, firstZoomStep } from "../geometry";
 import type { WorkerPost, WorkerState } from "./state";
-import { ZOOM_STEP } from "./state";
+import { GUIDE_FILL, ZOOM_STEP } from "./state";
 import { renderThings } from "./things";
 import {
   adjustZoomFromViewport,
@@ -40,6 +40,14 @@ export function renderDisplay(state: WorkerState): void {
   if (state.layers.background) draw(state.layers.background);
   ctx.globalAlpha = state.settings.displayOpacity;
   state.layers.composition.forEach(draw);
+  ctx.restore();
+
+  const selection = state.tools.selection;
+  if (!selection) return;
+  const { x1, y1, x2, y2 } = selection;
+  ctx.save();
+  ctx.fillStyle = GUIDE_FILL;
+  ctx.fillRect(x1, y1, x2 - x1, y2 - y1);
   ctx.restore();
 }
 
@@ -150,19 +158,15 @@ export function eraseBrush(
   // un-rotate, scale and translate
   const p = unrotateScaleTranslatePoints(state.view, createPoints([x, y]))[0];
 
-  // copy image so we can clip it shortly
-  const img = ctx.canvas.transferToImageBitmap();
-
+  // cut the circle out in place: copying the whole canvas on every move is slow
   ctx.save();
-  // pay close attention here, rect is clockwise, arc is anticlockwise (last param)
-  // https://developer.mozilla.org/en-US/docs/Web/API/Canvas_API/Tutorial/Compositing#inverse_clipping_path)
+  ctx.globalCompositeOperation = "destination-out";
+  // any opaque colour: the fill left by painting is translucent
+  ctx.fillStyle = "black";
   ctx.beginPath();
-  ctx.rect(0, 0, ctx.canvas.width, ctx.canvas.height);
-  ctx.arc(p.x, p.y, Math.round(radius * state.view.zoom), 0, 2 * Math.PI, true);
-  ctx.clip();
-  ctx.drawImage(img, 0, 0);
+  ctx.arc(p.x, p.y, Math.round(radius * state.view.zoom), 0, 2 * Math.PI);
+  ctx.fill();
   ctx.restore();
-  img.close();
   renderDisplay(state);
 }
 

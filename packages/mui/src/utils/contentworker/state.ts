@@ -38,6 +38,12 @@ export interface LayerState {
   things?: OffscreenCanvasRenderingContext2D;
 
   background?: ImageBitmap;
+  /** location the current background bitmap came from */
+  backgroundFrom?: string;
+  /** set once the layers are sized for the background, so frames may draw */
+  live: boolean;
+  /** an update waiting for the first frame of a video background */
+  awaitingFrame?: { location: string; resolve: (arrived: boolean) => void };
   /**
    * The overlay is rewritten at the same location on every annotation, so
    * (location, revision) is its cache identity. Keeping the loaded bitmap
@@ -70,6 +76,8 @@ export interface ToolState {
   // affects the overlay/things offscreen canvases
   renderOpacity: string;
   pointer: PointerState;
+  /** finished selection, in visible canvas coordinates, still on screen */
+  selection?: { x1: number; y1: number; x2: number; y2: number };
 }
 
 export interface WorkerSettings {
@@ -105,6 +113,7 @@ export function createWorkerState(): WorkerState {
       backgroundKey: {},
       overlayKey: {},
       composition: [],
+      live: false,
     },
     tools: {
       recording: false,
