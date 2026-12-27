@@ -40,7 +40,7 @@ export async function listAssets(
 }
 
 export async function getAssetById(
-  req: Request,
+  req: Request<{ id: string }>,
   res: Response,
   next: NextFunction,
 ) {
@@ -92,7 +92,7 @@ export async function createOrUpdateAsset(
   }
 }
 export async function getAssetUsage(
-  req: Request,
+  req: Request<{ id: string }>,
   res: Response,
   next: NextFunction,
 ) {
@@ -110,7 +110,7 @@ export async function getAssetUsage(
 }
 
 export async function deleteAsset(
-  req: Request,
+  req: Request<{ id: string }>,
   res: Response,
   next: NextFunction,
 ) {
@@ -152,7 +152,7 @@ export async function deleteAsset(
  * to object storage.
  */
 export async function createAssetUploadUrl(
-  req: Request,
+  req: Request<{ id: string }>,
   res: Response,
   next: NextFunction,
 ) {
@@ -183,7 +183,7 @@ export async function createAssetUploadUrl(
  * asset with its location and bump the revision.
  */
 export async function setAssetData(
-  req: Request,
+  req: Request<{ id: string }>,
   res: Response,
   next: NextFunction,
 ) {

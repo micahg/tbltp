@@ -83,7 +83,7 @@ export async function createOrUpdateToken(
 }
 
 export async function deleteToken(
-  req: Request,
+  req: Request<{ id: string }>,
   res: Response,
   next: NextFunction,
 ) {
