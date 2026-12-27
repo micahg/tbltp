@@ -14,7 +14,7 @@ import {
 import { ITokenInstance } from "../models/tokeninstance";
 
 export async function createOrUpdateTokenInstance(
-  req: Request,
+  req: Request<{ id: string }>,
   res: Response,
   next: NextFunction,
 ) {
@@ -54,7 +54,7 @@ export async function createOrUpdateTokenInstance(
 }
 
 export async function getSceneTokenInstance(
-  req: Request,
+  req: Request<{ id: string }>,
   res: Response,
   next: NextFunction,
 ) {
@@ -70,7 +70,7 @@ export async function getSceneTokenInstance(
 }
 
 export async function deleteTokenInstance(
-  req: Request,
+  req: Request<{ id: string }>,
   res: Response,
   next: NextFunction,
 ) {

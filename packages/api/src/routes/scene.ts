@@ -40,7 +40,11 @@ function validateScene(scene: IScene): IScene {
   return scene;
 }
 
-export function getScene(req: Request, res: Response, next: NextFunction) {
+export function getScene(
+  req: Request<{ id: string }>,
+  res: Response,
+  next: NextFunction,
+) {
   return (
     getUser(req.auth)
       // do 401 a non-existant user as they don't have access to any scenes
@@ -71,7 +75,7 @@ export async function getScenes(
 }
 
 export async function deleteScene(
-  req: Request,
+  req: Request<{ id: string }>,
   res: Response,
   next: NextFunction,
 ) {
@@ -102,7 +106,7 @@ export function createScene(req: Request, res: Response, next: NextFunction) {
 }
 
 export async function updateSceneContent(
-  req: Request,
+  req: Request<{ id: string; layer: string }>,
   res: Response,
   next: NextFunction,
 ) {
@@ -135,7 +139,7 @@ export async function updateSceneContent(
 }
 
 export function updateSceneViewport(
-  req: Request,
+  req: Request<{ id: string }>,
   res: Response,
   next: NextFunction,
 ) {
@@ -198,7 +202,7 @@ async function resolveSceneOverlayAsset(user: IUser, scene: IScene) {
  * sibling) are the only sanctioned asset data replacement endpoints.
  */
 export async function createSceneOverlayUploadUrl(
-  req: Request,
+  req: Request<{ id: string }>,
   res: Response,
   next: NextFunction,
 ) {
@@ -224,7 +228,7 @@ export async function createSceneOverlayUploadUrl(
  * record the location and bump the revision on the overlay asset.
  */
 export async function commitSceneOverlayData(
-  req: Request,
+  req: Request<{ id: string }>,
   res: Response,
   next: NextFunction,
 ) {
