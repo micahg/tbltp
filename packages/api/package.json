@@ -5,8 +5,8 @@
   "main": "server.js",
   "files": [],
   "scripts": {
-    "dev": "UI_URL=http://localhost:4200 webpack --watch --progress --config webpack.prod.js",
-    "build": "webpack --progress --config webpack.prod.js",
+    "dev": "UI_URL=http://localhost:4200 webpack-cli --watch --progress --config webpack.prod.js",
+    "build": "webpack-cli --progress --config webpack.prod.js",
     "typecheck": "tsc --noEmit",
     "start": "UI_URL=http://localhost:4200 node --watch server.js",
     "test": "NODE_OPTIONS=--experimental-vm-modules jest --verbose --detectOpenHandles --coverage",
